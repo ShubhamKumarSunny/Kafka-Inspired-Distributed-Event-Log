@@ -1,23 +1,23 @@
 {
   "committed_before": {
-    "0": 7860,
-    "1": 10096,
-    "2": 10100
+    "0": 8816,
+    "1": 8515,
+    "2": 8513
   },
   "committed_after": {
-    "0": 7860,
-    "1": 10096,
-    "2": 10100
+    "0": 8816,
+    "1": 8515,
+    "2": 8513
   },
   "resumed_at": {
-    "0": 7860,
-    "1": 10096,
-    "2": 10100
+    "0": 8816,
+    "1": 8515,
+    "2": 8513
   },
   "records_before_crash": 50000,
-  "restart_to_brokers_registered_ms": 523,
-  "restart_to_full_isr_ms": 1375,
-  "first_write_after_restart_ms": 19,
+  "restart_to_brokers_registered_ms": 529,
+  "restart_to_full_isr_ms": 1392,
+  "first_write_after_restart_ms": 21,
   "producer_before": {
     "tool": "producer",
     "id": "p1",
@@ -32,9 +32,11 @@
     "acks": -1,
     "batch": 500,
     "latency_p50_ms": 2,
-    "latency_p99_ms": 23,
-    "latency_max_ms": 76,
-    "retries": 3
+    "latency_p99_ms": 43,
+    "latency_max_ms": 110,
+    "retries": 5,
+    "idempotent": true,
+    "producer_id": 6
   },
   "producer_after": {
     "tool": "producer",
@@ -43,28 +45,30 @@
     "sent": 75001,
     "acked": 75001,
     "failed": 0,
-    "seconds": 15.004,
-    "records_per_sec": 4998.7,
+    "seconds": 15.003,
+    "records_per_sec": 4999.1,
     "mb_per_sec": 0.5,
     "record_bytes": 100,
     "acks": -1,
     "batch": 500,
     "latency_p50_ms": 2,
-    "latency_p99_ms": 7,
-    "latency_max_ms": 67,
-    "retries": 2
+    "latency_p99_ms": 34,
+    "latency_max_ms": 221,
+    "retries": 5,
+    "idempotent": true,
+    "producer_id": 28
   },
   "check": {
     "acknowledged": 125001,
     "producer_failures": 0,
-    "log_records": 125007,
+    "log_records": 125001,
     "acked_missing_from_log": 0,
     "acked_at_wrong_offset": 0,
-    "log_duplicates": 6,
+    "log_duplicates": 0,
     "key_order_violations": 0,
-    "consumed_records": 126594,
-    "consumed_unique": 125007,
-    "redelivered": 1587,
+    "consumed_records": 127344,
+    "consumed_unique": 125001,
+    "redelivered": 2343,
     "acked_never_consumed": 0,
     "offset_gaps": 0,
     "generations": 2,

@@ -4,8 +4,13 @@
 // metadata.
 //
 // Ordering: one sender thread per partition with at most one batch in flight,
-// so retries never reorder records within a partition. Retries can duplicate
-// a batch whose acknowledgement was lost - delivery is at-least-once.
+// so retries never reorder records within a partition.
+//
+// Idempotence (default): the producer gets a unique id from the controller
+// and numbers its records per partition. A retried batch whose
+// acknowledgement was lost is recognised by the leader - even a new leader
+// after a failover - and answered with the original offsets, so retries do
+// not duplicate records. With idempotence off, delivery is at-least-once.
 #pragma once
 
 #include <atomic>
@@ -31,6 +36,7 @@ struct ProducerConfig {
   int delivery_timeout_ms = 30000;
   int retry_backoff_ms = 50;
   size_t max_queued = 200000;
+  bool idempotence = true;
 };
 
 // Called once per record: OK with its partition and offset, or the final error.
@@ -47,6 +53,7 @@ class Producer {
   void close();
 
   static int32_t partition_for(const std::string& key, int32_t partitions);
+  int64_t producer_id() const { return producer_id_; }  // -1 if not idempotent
 
   // Counters for reporting.
   std::atomic<int64_t> retries{0};
@@ -65,16 +72,21 @@ class Producer {
     std::condition_variable cv;
     std::deque<Pending> q;
     std::thread thread;
+    int32_t next_sequence = 0;  // sender thread only
   };
 
   void sender_loop(std::string topic, int32_t partition, Queue* q);
-  void send_batch(const std::string& topic, int32_t partition, std::vector<Pending>& batch);
-  void complete(std::vector<Pending>& batch, pb::Code code, int32_t partition, int64_t base);
+  void send_batch(const std::string& topic, int32_t partition, Queue* q, std::vector<Pending>& batch);
+  // base: offset of record 0 (-1: unknown). With 0 < dup < size, records
+  // from dup on were appended from appended_base on.
+  void complete(std::vector<Pending>& batch, pb::Code code, int32_t partition, int64_t base, int32_t dup = 0,
+                int64_t appended_base = -1);
 
   ProducerConfig cfg_;
   ControllerClient ctl_;
   Metadata meta_;
   std::shared_ptr<ChannelCache> channels_;
+  int64_t producer_id_ = -1;
 
   std::mutex mu_;
   std::condition_variable space_cv_;

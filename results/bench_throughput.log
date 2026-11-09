@@ -1,74 +1,80 @@
-created topic bench-interval-0-0: 1 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-0-1: 1 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-0-2: 1 partitions, rf=3, min.insync.replicas=2
-partitions   P=1   RF=3 acks=-1  batch=500   size=100    fsync=interval      480,769 rec/s    48.1 MB/s  p50=348ms p99=437ms
-created topic bench-interval-1-0: 2 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-1-1: 2 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-1-2: 2 partitions, rf=3, min.insync.replicas=2
-partitions   P=2   RF=3 acks=-1  batch=500   size=100    fsync=interval      637,958 rec/s    63.8 MB/s  p50=234ms p99=292ms
-created topic bench-interval-2-0: 3 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-2-1: 3 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-2-2: 3 partitions, rf=3, min.insync.replicas=2
-partitions   P=3   RF=3 acks=-1  batch=500   size=100    fsync=interval      670,017 rec/s    67.0 MB/s  p50=207ms p99=298ms
-created topic bench-interval-3-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-3-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-3-2: 6 partitions, rf=3, min.insync.replicas=2
-partitions   P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval      637,958 rec/s    63.8 MB/s  p50=236ms p99=363ms
-created topic bench-interval-4-0: 12 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-4-1: 12 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-4-2: 12 partitions, rf=3, min.insync.replicas=2
-partitions   P=12  RF=3 acks=-1  batch=500   size=100    fsync=interval      720,721 rec/s    72.1 MB/s  p50=163ms p99=261ms
-created topic bench-interval-5-0: 6 partitions, rf=1, min.insync.replicas=1
-created topic bench-interval-5-1: 6 partitions, rf=1, min.insync.replicas=1
-created topic bench-interval-5-2: 6 partitions, rf=1, min.insync.replicas=1
-replication  P=6   RF=1 acks=-1  batch=500   size=100    fsync=interval    1,762,114 rec/s   176.2 MB/s  p50=60ms p99=77ms
-created topic bench-interval-6-0: 6 partitions, rf=2, min.insync.replicas=2
-created topic bench-interval-6-1: 6 partitions, rf=2, min.insync.replicas=2
-created topic bench-interval-6-2: 6 partitions, rf=2, min.insync.replicas=2
-replication  P=6   RF=2 acks=-1  batch=500   size=100    fsync=interval    1,069,519 rec/s   107.0 MB/s  p50=110ms p99=162ms
-created topic bench-interval-7-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-7-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-7-2: 6 partitions, rf=3, min.insync.replicas=2
-replication  P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval      856,531 rec/s    85.7 MB/s  p50=143ms p99=209ms
-created topic bench-interval-8-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-8-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-8-2: 6 partitions, rf=3, min.insync.replicas=2
-replication  P=6   RF=3 acks=1   batch=500   size=100    fsync=interval      824,742 rec/s    82.5 MB/s  p50=160ms p99=324ms
-created topic bench-interval-9-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-9-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-9-2: 6 partitions, rf=3, min.insync.replicas=2
-batch        P=6   RF=3 acks=-1  batch=1     size=100    fsync=interval        4,587 rec/s     0.5 MB/s  p50=2236ms p99=4294ms
-created topic bench-interval-10-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-10-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-10-2: 6 partitions, rf=3, min.insync.replicas=2
-batch        P=6   RF=3 acks=-1  batch=10    size=100    fsync=interval       39,116 rec/s     3.9 MB/s  p50=2646ms p99=4982ms
-created topic bench-interval-11-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-11-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-11-2: 6 partitions, rf=3, min.insync.replicas=2
-batch        P=6   RF=3 acks=-1  batch=100   size=100    fsync=interval      238,521 rec/s    23.9 MB/s  p50=662ms p99=843ms
-created topic bench-interval-12-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-12-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-12-2: 6 partitions, rf=3, min.insync.replicas=2
-batch        P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval      600,601 rec/s    60.1 MB/s  p50=243ms p99=383ms
-created topic bench-interval-13-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-13-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-13-2: 6 partitions, rf=3, min.insync.replicas=2
-batch        P=6   RF=3 acks=-1  batch=2000  size=100    fsync=interval      867,679 rec/s    86.8 MB/s  p50=165ms p99=262ms
-created topic bench-interval-14-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-14-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-14-2: 6 partitions, rf=3, min.insync.replicas=2
-record_size  P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval      694,444 rec/s    69.4 MB/s  p50=203ms p99=301ms
-created topic bench-interval-15-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-15-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-15-2: 6 partitions, rf=3, min.insync.replicas=2
-record_size  P=6   RF=3 acks=-1  batch=500   size=1000   fsync=interval      161,290 rec/s   161.3 MB/s  p50=181ms p99=229ms
-created topic bench-interval-16-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-16-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-interval-16-2: 6 partitions, rf=3, min.insync.replicas=2
-record_size  P=6   RF=3 acks=-1  batch=50    size=10000  fsync=interval       13,495 rec/s   135.0 MB/s  p50=653ms p99=1385ms
-consumer     P=6 one consumer: 495,050 rec/s (400000 records)
-created topic bench-each-0-0: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-each-0-1: 6 partitions, rf=3, min.insync.replicas=2
-created topic bench-each-0-2: 6 partitions, rf=3, min.insync.replicas=2
-fsync        P=6   RF=3 acks=-1  batch=500   size=100    fsync=each          966,184 rec/s    96.6 MB/s  p50=150ms p99=201ms
+created topic bench-0-0: 1 partitions, rf=3, min.insync.replicas=2
+created topic bench-0-1: 1 partitions, rf=3, min.insync.replicas=2
+created topic bench-0-2: 1 partitions, rf=3, min.insync.replicas=2
+partitions   P=1   RF=3 acks=-1  batch=500   size=100    fsync=interval       492005 rec/s    49.2 MB/s  p50=322ms p99=481ms
+created topic bench-1-0: 2 partitions, rf=3, min.insync.replicas=2
+created topic bench-1-1: 2 partitions, rf=3, min.insync.replicas=2
+created topic bench-1-2: 2 partitions, rf=3, min.insync.replicas=2
+partitions   P=2   RF=3 acks=-1  batch=500   size=100    fsync=interval       664452 rec/s    66.4 MB/s  p50=235ms p99=358ms
+created topic bench-2-0: 3 partitions, rf=3, min.insync.replicas=2
+created topic bench-2-1: 3 partitions, rf=3, min.insync.replicas=2
+created topic bench-2-2: 3 partitions, rf=3, min.insync.replicas=2
+partitions   P=3   RF=3 acks=-1  batch=500   size=100    fsync=interval       692042 rec/s    69.2 MB/s  p50=189ms p99=286ms
+created topic bench-3-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-3-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-3-2: 6 partitions, rf=3, min.insync.replicas=2
+partitions   P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval       746269 rec/s    74.6 MB/s  p50=203ms p99=294ms
+consumer     P=6 one consumer: 1408451 rec/s (400000 records)
+created topic bench-4-0: 12 partitions, rf=3, min.insync.replicas=2
+created topic bench-4-1: 12 partitions, rf=3, min.insync.replicas=2
+created topic bench-4-2: 12 partitions, rf=3, min.insync.replicas=2
+partitions   P=12  RF=3 acks=-1  batch=500   size=100    fsync=interval       713012 rec/s    71.3 MB/s  p50=194ms p99=280ms
+created topic bench-5-0: 6 partitions, rf=1, min.insync.replicas=1
+created topic bench-5-1: 6 partitions, rf=1, min.insync.replicas=1
+created topic bench-5-2: 6 partitions, rf=1, min.insync.replicas=1
+replication  P=6   RF=1 acks=-1  batch=500   size=100    fsync=interval      1142857 rec/s   114.3 MB/s  p50=157ms p99=215ms
+created topic bench-6-0: 6 partitions, rf=2, min.insync.replicas=2
+created topic bench-6-1: 6 partitions, rf=2, min.insync.replicas=2
+created topic bench-6-2: 6 partitions, rf=2, min.insync.replicas=2
+replication  P=6   RF=2 acks=-1  batch=500   size=100    fsync=interval       845666 rec/s    84.6 MB/s  p50=176ms p99=257ms
+created topic bench-7-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-7-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-7-2: 6 partitions, rf=3, min.insync.replicas=2
+replication  P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval       700525 rec/s    70.1 MB/s  p50=192ms p99=302ms
+created topic bench-8-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-8-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-8-2: 6 partitions, rf=3, min.insync.replicas=2
+replication  P=6   RF=3 acks=1   batch=500   size=100    fsync=interval       760456 rec/s    76.0 MB/s  p50=83ms p99=328ms
+created topic bench-9-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-9-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-9-2: 6 partitions, rf=3, min.insync.replicas=2
+idempotence  P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval       743494 rec/s    74.3 MB/s  p50=210ms p99=322ms
+created topic bench-10-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-10-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-10-2: 6 partitions, rf=3, min.insync.replicas=2
+batch        P=6   RF=3 acks=-1  batch=1     size=100    fsync=interval         3728 rec/s     0.4 MB/s  p50=2433ms p99=5284ms
+created topic bench-11-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-11-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-11-2: 6 partitions, rf=3, min.insync.replicas=2
+batch        P=6   RF=3 acks=-1  batch=10    size=100    fsync=interval        36650 rec/s     3.7 MB/s  p50=2707ms p99=5314ms
+created topic bench-12-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-12-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-12-2: 6 partitions, rf=3, min.insync.replicas=2
+batch        P=6   RF=3 acks=-1  batch=100   size=100    fsync=interval       278164 rec/s    27.8 MB/s  p50=498ms p99=732ms
+created topic bench-13-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-13-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-13-2: 6 partitions, rf=3, min.insync.replicas=2
+batch        P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval       566572 rec/s    56.7 MB/s  p50=205ms p99=313ms
+created topic bench-14-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-14-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-14-2: 6 partitions, rf=3, min.insync.replicas=2
+batch        P=6   RF=3 acks=-1  batch=2000  size=100    fsync=interval      1005025 rec/s   100.5 MB/s  p50=146ms p99=227ms
+created topic bench-15-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-15-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-15-2: 6 partitions, rf=3, min.insync.replicas=2
+record_size  P=6   RF=3 acks=-1  batch=500   size=100    fsync=interval       847458 rec/s    84.7 MB/s  p50=177ms p99=232ms
+created topic bench-16-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-16-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-16-2: 6 partitions, rf=3, min.insync.replicas=2
+record_size  P=6   RF=3 acks=-1  batch=500   size=1000   fsync=interval       153846 rec/s   153.8 MB/s  p50=211ms p99=244ms
+created topic bench-17-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-17-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-17-2: 6 partitions, rf=3, min.insync.replicas=2
+record_size  P=6   RF=3 acks=-1  batch=50    size=10000  fsync=interval        23781 rec/s   237.8 MB/s  p50=424ms p99=792ms
+created topic bench-18-0: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-18-1: 6 partitions, rf=3, min.insync.replicas=2
+created topic bench-18-2: 6 partitions, rf=3, min.insync.replicas=2
+fsync        P=6   RF=3 acks=-1  batch=500   size=100    fsync=each           674536 rec/s    67.5 MB/s  p50=207ms p99=335ms
 wrote /Users/shubham/Desktop/Distri project/results/bench/throughput.json
+wrote /Users/shubham/Desktop/Distri project/results/bench/throughput.svg
+wrote /Users/shubham/Desktop/Distri project/results/bench/recovery.svg

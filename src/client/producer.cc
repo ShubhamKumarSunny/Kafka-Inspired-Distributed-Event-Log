@@ -2,11 +2,20 @@
 
 #include <algorithm>
 #include <chrono>
+#include <stdexcept>
 
 namespace elog {
 
 Producer::Producer(std::vector<std::string> controllers, ProducerConfig cfg)
     : cfg_(cfg), ctl_(std::move(controllers)), meta_(&ctl_), channels_(ctl_.channels()) {
+  if (cfg_.idempotence) {
+    pb::InitProducerIdResponse resp;
+    if (!ctl_.call(&pb::Controller::Stub::InitProducerId, pb::InitProducerIdRequest(), &resp, 30000) ||
+        resp.code() != pb::OK) {
+      throw std::runtime_error("cannot get a producer id from the controller: " + ctl_.last_error());
+    }
+    producer_id_ = resp.producer_id();
+  }
   meta_.refresh();
 }
 
@@ -71,11 +80,11 @@ void Producer::sender_loop(std::string topic, int32_t partition, Queue* q) {
         q->q.pop_front();
       }
     }
-    send_batch(topic, partition, batch);
+    send_batch(topic, partition, q, batch);
   }
 }
 
-void Producer::send_batch(const std::string& topic, int32_t partition, std::vector<Pending>& batch) {
+void Producer::send_batch(const std::string& topic, int32_t partition, Queue* q, std::vector<Pending>& batch) {
   int64_t deadline = batch.front().enqueued_ms + cfg_.delivery_timeout_ms;
   pb::ProduceRequest req;
   req.set_topic(topic);
@@ -84,6 +93,14 @@ void Producer::send_batch(const std::string& topic, int32_t partition, std::vect
   // The broker gives up waiting for the ISR a little before our deadline, so
   // a slow commit is reported as REQUEST_TIMED_OUT rather than a lost RPC.
   req.set_timeout_ms(std::max(100, cfg_.request_timeout_ms - 250));
+  if (producer_id_ > 0) {
+    // Every attempt carries the same sequence numbers. They are used up even
+    // if the batch fails for good: it may have been appended anyway, so they
+    // must never name different records (the broker accepts the gap).
+    req.set_producer_id(producer_id_);
+    req.set_base_sequence(q->next_sequence);
+    q->next_sequence += int32_t(batch.size());
+  }
   for (const auto& r : batch) {
     pb::Record* rec = req.add_records();
     rec->set_key(r.key);
@@ -105,7 +122,13 @@ void Producer::send_batch(const std::string& topic, int32_t partition, std::vect
       pb::ProduceResponse resp;
       grpc::Status st = stub->Produce(&ctx, req, &resp);
       if (st.ok() && resp.code() == pb::OK) {
-        complete(batch, pb::OK, partition, resp.base_offset());
+        complete(batch, pb::OK, partition, resp.base_offset(), resp.duplicate_records(),
+                 resp.appended_base_offset());
+        return;
+      }
+      if (st.ok() && resp.code() == pb::DUPLICATE_SEQUENCE) {
+        // Already in the log, but too old for the broker to know its offsets.
+        complete(batch, pb::OK, partition, -1);
         return;
       }
       code = st.ok() ? resp.code() : pb::LEADER_NOT_AVAILABLE;
@@ -132,9 +155,15 @@ void Producer::send_batch(const std::string& topic, int32_t partition, std::vect
   }
 }
 
-void Producer::complete(std::vector<Pending>& batch, pb::Code code, int32_t partition, int64_t base) {
+void Producer::complete(std::vector<Pending>& batch, pb::Code code, int32_t partition, int64_t base, int32_t dup,
+                        int64_t appended_base) {
   for (size_t i = 0; i < batch.size(); i++) {
-    if (batch[i].cb) batch[i].cb(code, partition, code == pb::OK ? base + int64_t(i) : -1);
+    int64_t offset = -1;
+    if (code == pb::OK && base >= 0) {
+      offset = (dup > 0 && int64_t(i) >= dup && appended_base >= 0) ? appended_base + (int64_t(i) - dup)
+                                                                    : base + int64_t(i);
+    }
+    if (batch[i].cb) batch[i].cb(code, partition, offset);
   }
   std::lock_guard<std::mutex> g(mu_);
   outstanding_ -= int64_t(batch.size());

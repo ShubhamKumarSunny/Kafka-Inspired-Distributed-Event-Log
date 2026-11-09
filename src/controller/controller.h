@@ -61,6 +61,8 @@ class ControllerServer final : public pb::Controller::Service {
                              pb::DescribeGroupResponse*) override;
   grpc::Status ListGroups(grpc::ServerContext*, const pb::ListGroupsRequest*, pb::ListGroupsResponse*) override;
   grpc::Status Status(grpc::ServerContext*, const pb::StatusRequest*, pb::StatusResponse*) override;
+  grpc::Status InitProducerId(grpc::ServerContext*, const pb::InitProducerIdRequest*,
+                              pb::InitProducerIdResponse*) override;
 
  private:
   template <class Resp>

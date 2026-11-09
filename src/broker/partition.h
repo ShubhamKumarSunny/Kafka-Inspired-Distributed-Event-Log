@@ -102,6 +102,7 @@ class Partition {
   bool isr_inflight_ = false;
   std::set<int32_t> pending_add_;  // counted in the HW until the controller answers
   int32_t pending_version_ = -1;
+  int64_t duplicates_ = 0;  // retried batches answered from the log instead of re-appended
 };
 
 }  // namespace elog

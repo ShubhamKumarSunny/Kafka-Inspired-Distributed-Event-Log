@@ -1,20 +1,20 @@
 {
   "committed_at_crash": {
-    "0": 6596,
-    "1": 11387,
-    "2": 8515
+    "0": 7488,
+    "1": 6234,
+    "2": 9486
   },
   "processed_at_crash": {
-    "0": 8918,
-    "1": 11386,
-    "2": 9111
+    "0": 8495,
+    "1": 6233,
+    "2": 11561
   },
   "resumed_at": {
-    "0": 6596,
-    "1": 11387,
-    "2": 8515
+    "0": 7488,
+    "1": 6234,
+    "2": 9486
   },
-  "restart_to_first_record_ms": 4672,
+  "restart_to_first_record_ms": 4753,
   "check": {
     "acknowledged": 60000,
     "producer_failures": 0,
@@ -23,9 +23,9 @@
     "acked_at_wrong_offset": 0,
     "log_duplicates": 0,
     "key_order_violations": 0,
-    "consumed_records": 62920,
+    "consumed_records": 63084,
     "consumed_unique": 60000,
-    "redelivered": 2920,
+    "redelivered": 3084,
     "acked_never_consumed": 0,
     "offset_gaps": 0,
     "generations": 2,

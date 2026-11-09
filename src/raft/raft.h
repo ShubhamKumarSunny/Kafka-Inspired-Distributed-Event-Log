@@ -1,9 +1,20 @@
-// Minimal Raft (leader election + log replication, no snapshots or membership
-// changes) used by the 3-node ownership service.
+// Raft (leader election, log replication, snapshots + log compaction; no
+// membership changes) used by the 3-node ownership service.
 //
 // Threads: one ticker (election timeouts), one per peer (RequestVote while
-// candidate, AppendEntries while leader), one applier (feeds committed entries
-// to the state machine in log order and completes waiting proposals).
+// candidate, AppendEntries / InstallSnapshot while leader), one applier (feeds
+// committed entries to the state machine in log order, completes waiting
+// proposals, takes snapshots and restores received ones).
+//
+// Pre-Vote: a node whose election timer fires first asks the others whether
+// they would vote for it, without raising its term. They refuse while they
+// still hear from a leader, so a node that rejoins (or is briefly cut off)
+// cannot force a healthy leader to step down with a higher term.
+//
+// Snapshots: every snapshot_threshold applied entries the applier serialises
+// the state machine (it is the only thread that changes it, so the state is
+// exactly "after entry N") and the storage drops the log before N. A follower
+// that needs dropped entries gets the snapshot instead.
 #pragma once
 
 #include <grpcpp/grpcpp.h>
@@ -34,7 +45,10 @@ struct RaftConfig {
   int election_timeout_max_ms = 800;
   int heartbeat_ms = 80;
   int rpc_timeout_ms = 300;
+  int snapshot_rpc_timeout_ms = 3000;
   size_t max_entries_per_append = 256;
+  int64_t snapshot_threshold = 1000;  // applied entries between snapshots; 0 = never
+  int64_t snapshot_keep = 100;        // entries kept behind a snapshot for lagging followers
 };
 
 class RaftNode {
@@ -42,11 +56,15 @@ class RaftNode {
   // Called once per committed entry, in index order, on every node.
   // Returns the result handed back to propose() on the leader.
   using ApplyFn = std::function<std::string(int64_t index, const std::string& data)>;
+  // Serialises / replaces the whole state machine (both optional: without
+  // them the log is never compacted).
+  using SnapshotFn = std::function<std::string()>;
+  using RestoreFn = std::function<void(const std::string& data)>;
 
-  enum class Role { kFollower, kCandidate, kLeader };
+  enum class Role { kFollower, kPreCandidate, kCandidate, kLeader };
   enum class ProposeStatus { kOk, kNotLeader, kTimeout };
 
-  RaftNode(RaftConfig cfg, ApplyFn apply);
+  RaftNode(RaftConfig cfg, ApplyFn apply, SnapshotFn snapshot = nullptr, RestoreFn restore = nullptr);
   ~RaftNode();
 
   void start();
@@ -70,6 +88,7 @@ class RaftNode {
   // RPC handlers (public for tests).
   void handle_vote(const pb::VoteRequest& req, pb::VoteResponse* resp);
   void handle_append(const pb::AppendRequest& req, pb::AppendResponse* resp);
+  void handle_snapshot(const pb::SnapshotRequest& req, pb::SnapshotResponse* resp);
 
  private:
   struct Waiter {
@@ -82,10 +101,13 @@ class RaftNode {
   void ticker_loop();
   void peer_loop(int32_t peer);
   void apply_loop();
+  void send_snapshot(int32_t peer, pb::Raft::Stub* stub, std::unique_lock<std::mutex>& lk);
+  void maybe_snapshot(std::unique_lock<std::mutex>& lk);
 
   // All below require mu_ held.
   void become_follower(int64_t term);
   void become_leader();
+  void start_pre_vote();
   void start_election();
   void advance_commit();
   void reset_election_deadline();
@@ -94,6 +116,8 @@ class RaftNode {
 
   RaftConfig cfg_;
   ApplyFn apply_;
+  SnapshotFn snapshot_;
+  RestoreFn restore_;
   std::unique_ptr<grpc::Service> service_;
 
   mutable std::mutex mu_;
@@ -108,7 +132,10 @@ class RaftNode {
   int64_t last_applied_ = 0;
   int64_t leader_first_index_ = 0;  // index of the no-op appended on election
   int64_t election_deadline_ = 0;
-  std::set<int32_t> votes_;
+  std::set<int32_t> votes_, pre_votes_;
+  int64_t pre_vote_round_ = 0;
+  std::map<int32_t, int64_t> pre_vote_sent_round_;
+  int64_t last_leader_contact_ = 0;  // mono ms of the last valid AppendEntries / InstallSnapshot
   std::map<int32_t, int64_t> next_index_, match_index_, vote_sent_term_, retry_after_, next_heartbeat_;
   std::map<int64_t, Waiter*> waiters_;
   std::mt19937 rng_;

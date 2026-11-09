@@ -1,19 +1,21 @@
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=1000ms trial=0: detection=992 election=196 catchup=10 total=1198 ms
+session=1000ms trial=0: detection=878 election=2 catchup=81 total=961 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=1000ms trial=1: detection=929 election=178 catchup=15 total=1122 ms
+session=1000ms trial=1: detection=932 election=167 catchup=12 total=1111 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=1000ms trial=2: detection=871 election=50 catchup=43 total=964 ms
+session=1000ms trial=2: detection=874 election=16 catchup=81 total=971 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=2000ms trial=0: detection=2028 election=70 catchup=34 total=2132 ms
+session=2000ms trial=0: detection=1940 election=140 catchup=47 total=2127 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=2000ms trial=1: detection=1884 election=65 catchup=36 total=1985 ms
+session=2000ms trial=1: detection=1965 election=200 catchup=44 total=2209 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=2000ms trial=2: detection=1892 election=102 catchup=34 total=2028 ms
+session=2000ms trial=2: detection=1890 election=12 catchup=75 total=1977 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=4000ms trial=0: detection=3964 election=16 catchup=68 total=4048 ms
+session=4000ms trial=0: detection=4013 election=28 catchup=69 total=4110 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=4000ms trial=1: detection=3873 election=21 catchup=77 total=3971 ms
+session=4000ms trial=1: detection=3997 election=14 catchup=55 total=4066 ms
 created topic rec: 3 partitions, rf=3, min.insync.replicas=2
-session=4000ms trial=2: detection=3953 election=24 catchup=77 total=4054 ms
+session=4000ms trial=2: detection=3887 election=38 catchup=51 total=3976 ms
 wrote /Users/shubham/Desktop/Distri project/results/bench/recovery.json
+wrote /Users/shubham/Desktop/Distri project/results/bench/throughput.svg
+wrote /Users/shubham/Desktop/Distri project/results/bench/recovery.svg

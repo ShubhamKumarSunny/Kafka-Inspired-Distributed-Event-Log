@@ -10,7 +10,8 @@ namespace elog {
 
 ControllerServer::ControllerServer(ControllerConfig cfg) : cfg_(std::move(cfg)) {
   raft_ = std::make_unique<RaftNode>(
-      cfg_.raft, [this](int64_t index, const std::string& data) { return state_.apply(index, data); });
+      cfg_.raft, [this](int64_t index, const std::string& data) { return state_.apply(index, data); },
+      [this] { return state_.snapshot(); }, [this](const std::string& data) { state_.restore(data); });
 }
 
 ControllerServer::~ControllerServer() { stop(); }
@@ -209,6 +210,18 @@ grpc::Status ControllerServer::CreateTopic(grpc::ServerContext*, const pb::Creat
 grpc::Status ControllerServer::GetMetadata(grpc::ServerContext*, const pb::MetadataRequest* req,
                                            pb::MetadataResponse* resp) {
   if (check_leader(resp)) state_.fill_metadata(*req, resp);
+  return grpc::Status::OK;
+}
+
+grpc::Status ControllerServer::InitProducerId(grpc::ServerContext*, const pb::InitProducerIdRequest*,
+                                              pb::InitProducerIdResponse* resp) {
+  pb::Command cmd;
+  cmd.mutable_init_producer();
+  pb::CommandResult r;
+  if (propose(cmd, &r, resp)) {
+    resp->set_code(r.code());
+    resp->set_producer_id(r.producer_id());
+  }
   return grpc::Status::OK;
 }
 

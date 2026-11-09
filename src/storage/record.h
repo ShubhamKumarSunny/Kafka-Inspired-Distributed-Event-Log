@@ -5,6 +5,8 @@
 //   i64 offset
 //   i32 leader_epoch
 //   i64 timestamp_ms
+//   i64 producer_id  -1 for records from a non-idempotent producer
+//   i32 sequence     producer's per-partition sequence number (-1 if none)
 //   i32 key_length  followed by key bytes
 //   i32 value_length followed by value bytes
 #pragma once
@@ -16,20 +18,23 @@
 
 namespace elog {
 
-constexpr size_t kRecordOverhead = 4 + 4 + 8 + 4 + 8 + 4 + 4;  // 36 bytes
+constexpr size_t kRecordOverhead = 4 + 4 + 8 + 4 + 8 + 8 + 4 + 4 + 4;  // 48 bytes
 constexpr uint32_t kMaxRecordSize = 16u << 20;
 
 struct RecordView {
   int64_t offset = 0;
   int32_t epoch = 0;
   int64_t timestamp_ms = 0;
+  int64_t producer_id = -1;
+  int32_t sequence = -1;
   std::string_view key;
   std::string_view value;
   size_t size = 0;  // total encoded bytes, including the length field
 };
 
 void encode_record(std::string* out, int64_t offset, int32_t epoch, int64_t timestamp_ms,
-                   std::string_view key, std::string_view value);
+                   std::string_view key, std::string_view value, int64_t producer_id = -1,
+                   int32_t sequence = -1);
 
 enum class DecodeResult { kOk, kIncomplete, kCorrupt };
 

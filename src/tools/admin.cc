@@ -62,9 +62,10 @@ int cmd_status(ControllerClient& ctl) {
       rc = 1;
       continue;
     }
-    std::printf("%-22s node=%d role=%-9s term=%lld leader=%d commit=%lld applied=%lld log=%lld\n", addr.c_str(),
-                s.node_id(), s.role().c_str(), (long long)s.term(), s.leader_id(), (long long)s.commit_index(),
-                (long long)s.last_applied(), (long long)s.last_log_index());
+    std::printf("%-22s node=%d role=%-9s term=%lld leader=%d commit=%lld applied=%lld log=%lld..%lld snapshot=%lld\n",
+                addr.c_str(), s.node_id(), s.role().c_str(), (long long)s.term(), s.leader_id(),
+                (long long)s.commit_index(), (long long)s.last_applied(), (long long)s.first_log_index(),
+                (long long)s.last_log_index(), (long long)s.snapshot_index());
   }
   return rc;
 }
@@ -174,9 +175,10 @@ int cmd_broker_logs(ControllerClient& ctl) {
     std::printf("broker %d (%s)%s\n", b.id(), b.address().c_str(), resp.fenced() ? "  [no lease]" : "");
     for (const auto& p : resp.partitions()) {
       std::vector<int32_t> isr(p.isr().begin(), p.isr().end());
-      std::printf("  %s-%d %-8s epoch=%-3d LEO=%-8lld HW=%-8lld isr=[%s] epochs=[%s]\n", p.topic().c_str(),
-                  p.partition(), p.role().c_str(), p.leader_epoch(), (long long)p.log_end_offset(),
-                  (long long)p.high_watermark(), join_ints(isr).c_str(), p.epoch_cache().c_str());
+      std::printf("  %s-%d %-8s epoch=%-3d LEO=%-8lld HW=%-8lld isr=[%s] epochs=[%s] producers=%d dedup=%lld\n",
+                  p.topic().c_str(), p.partition(), p.role().c_str(), p.leader_epoch(),
+                  (long long)p.log_end_offset(), (long long)p.high_watermark(), join_ints(isr).c_str(),
+                  p.epoch_cache().c_str(), p.producers(), (long long)p.duplicates_absorbed());
     }
   }
   return 0;

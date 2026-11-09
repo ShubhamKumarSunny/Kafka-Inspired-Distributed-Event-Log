@@ -152,14 +152,52 @@ void Partition::produce(const pb::ProduceRequest& req, pb::ProduceResponse* resp
     resp->set_base_offset(log_.end_offset());
     return;
   }
-  std::vector<RecordInput> in;
-  in.reserve(size_t(req.records_size()));
-  for (const auto& r : req.records()) in.push_back({r.key(), r.value(), r.timestamp_ms()});
-  int64_t base = log_.append(in, epoch_, now_ms());
-  int64_t last = base + req.records_size() - 1;
+  const int32_t n = req.records_size();
+  int64_t producer_id = req.producer_id() > 0 ? req.producer_id() : -1;
+  int64_t base = -1;   // offset of record 0
+  int32_t skip = 0;    // leading records already in the log (idempotent retry)
+  if (producer_id > 0) {
+    // Idempotent producer: a retry of a batch we already hold gets the
+    // original offsets (and still waits for the HW below), not a second copy.
+    int64_t dup_base;
+    switch (log_.producers().check(producer_id, req.base_sequence(), n, &dup_base, &skip)) {
+      case ProducerState::Verdict::kNew: break;
+      case ProducerState::Verdict::kDuplicate:
+      case ProducerState::Verdict::kPartial:
+        if (dup_base < 0) {
+          resp->set_code(pb::DUPLICATE_SEQUENCE);
+          resp->set_leader_epoch(epoch_);
+          return;
+        }
+        base = dup_base;
+        duplicates_++;
+        EVENT("duplicate_batch") << " topic=" << topic_ << " partition=" << id_ << " producer=" << producer_id
+                                 << " sequence=" << req.base_sequence() << " records=" << n
+                                 << " already_in_log=" << skip << " offset=" << base;
+        break;
+      case ProducerState::Verdict::kOutOfOrder:
+        resp->set_code(pb::OUT_OF_ORDER_SEQUENCE);
+        resp->set_leader_epoch(epoch_);
+        return;
+    }
+  }
+  int64_t last = skip > 0 ? base + skip - 1 : -1;
+  if (skip < n) {
+    std::vector<RecordInput> in;
+    in.reserve(size_t(n - skip));
+    for (int32_t i = skip; i < n; i++) {
+      const auto& r = req.records(i);
+      in.push_back({r.key(), r.value(), r.timestamp_ms()});
+    }
+    int64_t appended = log_.append(in, epoch_, now_ms(), producer_id, req.base_sequence() + skip);
+    if (skip == 0) base = appended;
+    else resp->set_appended_base_offset(appended);
+    last = appended + (n - skip) - 1;
+    maybe_advance_hw_locked();
+    cv_.notify_all();  // wake long-polling follower fetches
+  }
+  resp->set_duplicate_records(skip);
   int32_t my_epoch = epoch_;
-  maybe_advance_hw_locked();
-  cv_.notify_all();  // wake long-polling follower fetches
   resp->set_base_offset(base);
   resp->set_leader_epoch(my_epoch);
   if (req.acks() != -1) {
@@ -282,6 +320,8 @@ void Partition::describe(pb::PartitionLogInfo* out) {
   out->set_high_watermark(hw_);
   out->set_epoch_cache(log_.epochs().to_string());
   out->set_version(version_);
+  out->set_producers(int32_t(log_.producers().size()));
+  out->set_duplicates_absorbed(duplicates_);
 }
 
 // ------------------------------------------------------------ follower side

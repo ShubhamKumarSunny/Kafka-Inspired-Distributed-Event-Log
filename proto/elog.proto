@@ -28,6 +28,8 @@ enum Code {
   LEADER_NOT_AVAILABLE = 16;
   NOT_ENOUGH_BROKERS = 17;
   BROKER_FENCED = 18;              // broker lost its controller lease
+  DUPLICATE_SEQUENCE = 19;         // retry of a batch already in the log, older than its newest run
+  OUT_OF_ORDER_SEQUENCE = 20;      // batch overlaps the producer's newest run only partly
 }
 
 // ---------------------------------------------------------------- shared
@@ -82,6 +84,10 @@ message ProduceRequest {
   int32 acks = 4;          // 1 = leader only, -1 = all in-sync replicas
   int32 timeout_ms = 5;
   repeated Record records = 6;
+  // Idempotent producers: id from Controller.InitProducerId (> 0) and the
+  // sequence number of the first record (per partition, from 0).
+  int64 producer_id = 7;
+  int32 base_sequence = 8;
 }
 
 message ProduceResponse {
@@ -90,6 +96,11 @@ message ProduceResponse {
   int64 high_watermark = 3;
   int32 leader_epoch = 4;
   string message = 5;
+  // Idempotent retries: the first duplicate_records records were already in
+  // the log from base_offset on; the rest (if any) were appended from
+  // appended_base_offset on.
+  int32 duplicate_records = 6;
+  int64 appended_base_offset = 7;
 }
 
 // Records are returned in the on-disk encoding (src/storage/record.h) so the
@@ -164,6 +175,8 @@ message PartitionLogInfo {
   int64 high_watermark = 9;
   string epoch_cache = 10;
   int32 version = 11;
+  int32 producers = 12;            // producer ids with dedup state
+  int64 duplicates_absorbed = 13;  // retried batches answered from the log
 }
 
 message DescribeLogResponse {
@@ -349,6 +362,8 @@ message StatusResponse {
   int64 commit_index = 6;
   int64 last_applied = 7;
   int64 last_log_index = 8;
+  int64 snapshot_index = 9;   // entries up to here live only in the snapshot
+  int64 first_log_index = 10;
 }
 
 service Controller {
@@ -365,6 +380,7 @@ service Controller {
   rpc DescribeGroup(DescribeGroupRequest) returns (DescribeGroupResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc Status(StatusRequest) returns (StatusResponse);
+  rpc InitProducerId(InitProducerIdRequest) returns (InitProducerIdResponse);
 }
 
 // ---------------------------------------------------------------- raft
@@ -372,6 +388,7 @@ service Controller {
 message LogEntry {
   int64 term = 1;
   bytes data = 2;  // serialized Command; empty = no-op
+  int64 index = 3;
 }
 
 message VoteRequest {
@@ -379,6 +396,9 @@ message VoteRequest {
   int32 candidate_id = 2;
   int64 last_log_index = 3;
   int64 last_log_term = 4;
+  // Pre-Vote (Raft thesis 9.6): "would you vote for me in `term`?" Changes no
+  // state, and is refused while the receiver hears from a live leader.
+  bool pre_vote = 5;
 }
 
 message VoteResponse {
@@ -402,9 +422,49 @@ message AppendResponse {
   int64 conflict_index = 4;  // on failure: where the leader should retry from
 }
 
+// Sent instead of AppendEntries when a follower needs entries the leader has
+// already compacted into its snapshot.
+message SnapshotRequest {
+  int64 term = 1;
+  int32 leader_id = 2;
+  int64 last_included_index = 3;
+  int64 last_included_term = 4;
+  bytes data = 5;  // serialized ControllerSnapshot
+}
+
+message SnapshotResponse {
+  int64 term = 1;
+  bool success = 2;
+}
+
 service Raft {
   rpc RequestVote(VoteRequest) returns (VoteResponse);
   rpc AppendEntries(AppendRequest) returns (AppendResponse);
+  rpc InstallSnapshot(SnapshotRequest) returns (SnapshotResponse);
+}
+
+// Full state of the controller state machine (Raft snapshot payload).
+message MemberSnapshot {
+  string id = 1;
+  string client = 2;
+  repeated string topics = 3;
+  int32 session_timeout_ms = 4;
+  bool rejoined = 5;
+  repeated TopicPartition assignment = 6;
+}
+
+message GroupSnapshot {
+  string name = 1;
+  int32 generation = 2;
+  int32 state = 3;
+  repeated MemberSnapshot members = 4;
+  repeated OffsetEntry offsets = 5;
+}
+
+message ControllerSnapshot {
+  repeated BrokerInfo brokers = 1;
+  repeated TopicInfo topics = 2;
+  repeated GroupSnapshot groups = 3;
 }
 
 // ------------------------------------------- replicated controller commands
@@ -429,6 +489,17 @@ message CmdRemoveMembers {
 // Moves leadership back to the partition's preferred (first-listed) replica
 // once it is alive and in sync, so leaders stay spread over the brokers after
 // failures and restarts. Ignored if the partition changed since the decision.
+// Allocates a producer id: the Raft index of this command, unique forever.
+message CmdInitProducer {}
+
+message InitProducerIdRequest {}
+
+message InitProducerIdResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  int64 producer_id = 3;
+}
+
 message CmdElectPreferred {
   string topic = 1;
   int32 partition = 2;
@@ -445,6 +516,7 @@ message Command {
     CmdRemoveMembers remove_members = 6;
     CommitOffsetsRequest commit_offsets = 7;
     CmdElectPreferred elect_preferred = 8;
+    CmdInitProducer init_producer = 9;
   }
 }
 
@@ -455,4 +527,5 @@ message CommandResult {
   PartitionState partition = 4;
   JoinGroupResponse join = 5;
   TopicInfo topic = 6;
+  int64 producer_id = 7;
 }

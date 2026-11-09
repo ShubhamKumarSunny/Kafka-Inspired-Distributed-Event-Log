@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 #include "common/util.h"
 
@@ -60,9 +61,77 @@ std::string ControllerState::apply(int64_t index, const std::string& data) {
     case pb::Command::kRemoveMembers: apply_remove_members(cmd.remove_members(), &r); break;
     case pb::Command::kCommitOffsets: apply_commit(cmd.commit_offsets(), &r); break;
     case pb::Command::kElectPreferred: apply_elect_preferred(cmd.elect_preferred(), &r); break;
+    case pb::Command::kInitProducer:
+      r.set_code(pb::OK);
+      r.set_producer_id(index);  // Raft indexes are unique and only grow
+      break;
     default: r.set_code(pb::INVALID_REQUEST);
   }
   return r.SerializeAsString();
+}
+
+// ------------------------------------------------------------ snapshots
+
+std::string ControllerState::snapshot() const {
+  std::lock_guard<std::mutex> g(mu_);
+  pb::ControllerSnapshot s;
+  for (const auto& b : brokers_) *s.add_brokers() = b.second;
+  for (const auto& t : topics_) *s.add_topics() = t.second;
+  for (const auto& [name, grp] : groups_) {
+    pb::GroupSnapshot* gs = s.add_groups();
+    gs->set_name(name);
+    gs->set_generation(grp.generation);
+    gs->set_state(int32_t(grp.state));
+    for (const auto& [id, m] : grp.members) {
+      pb::MemberSnapshot* ms = gs->add_members();
+      ms->set_id(m.id);
+      ms->set_client(m.client);
+      for (const auto& t : m.topics) ms->add_topics(t);
+      ms->set_session_timeout_ms(m.session_timeout_ms);
+      ms->set_rejoined(m.rejoined);
+      for (const auto& [topic, p] : m.assignment) {
+        pb::TopicPartition* tp = ms->add_assignment();
+        tp->set_topic(topic);
+        tp->set_partition(p);
+      }
+    }
+    for (const auto& [tp, off] : grp.offsets) {
+      pb::OffsetEntry* o = gs->add_offsets();
+      o->set_topic(tp.first);
+      o->set_partition(tp.second);
+      o->set_offset(off);
+    }
+  }
+  std::string out;
+  s.SerializeToString(&out);
+  return out;
+}
+
+void ControllerState::restore(const std::string& data) {
+  pb::ControllerSnapshot s;
+  if (!s.ParseFromString(data)) throw std::runtime_error("controller snapshot does not parse");
+  std::lock_guard<std::mutex> g(mu_);
+  brokers_.clear();
+  topics_.clear();
+  groups_.clear();
+  for (const auto& b : s.brokers()) brokers_[b.id()] = b;
+  for (const auto& t : s.topics()) topics_[t.name()] = t;
+  for (const auto& gs : s.groups()) {
+    Group& grp = groups_[gs.name()];
+    grp.name = gs.name();
+    grp.generation = gs.generation();
+    grp.state = GroupState(gs.state());
+    for (const auto& ms : gs.members()) {
+      Member& m = grp.members[ms.id()];
+      m.id = ms.id();
+      m.client = ms.client();
+      m.topics.assign(ms.topics().begin(), ms.topics().end());
+      m.session_timeout_ms = ms.session_timeout_ms();
+      m.rejoined = ms.rejoined();
+      for (const auto& tp : ms.assignment()) m.assignment.emplace_back(tp.topic(), tp.partition());
+    }
+    for (const auto& o : gs.offsets()) grp.offsets[{o.topic(), o.partition()}] = o.offset();
+  }
 }
 
 bool ControllerState::broker_alive(int32_t id) const {

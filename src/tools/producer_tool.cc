@@ -3,7 +3,7 @@
 //
 //   elog-producer --controllers=A,B,C --topic=T [--count=N | --duration-s=S] [--rate=R]
 //                 [--keys=K] [--size=BYTES] [--acks=-1|1] [--batch=500] [--linger-ms=2]
-//                 [--ack-log=FILE] [--id=p1] [--report-ms=1000]
+//                 [--ack-log=FILE] [--id=p1] [--report-ms=1000] [--idempotence=true|false]
 //
 // Record i has key "k<i % K>" and value "<id>:<key>:<i>:<padding>", so a
 // consumer can recover (key, seq) and check per-key order. Every acknowledged
@@ -57,6 +57,7 @@ int tool_main(int argc, char** argv) {
   pc.request_timeout_ms = int(f.get_int("request-timeout-ms", 2000));
   pc.delivery_timeout_ms = int(f.get_int("delivery-timeout-ms", 60000));
   pc.max_queued = size_t(f.get_int("max-queued", 200000));
+  pc.idempotence = f.get_bool("idempotence", true);
   Producer producer(split(f.get("controllers", "127.0.0.1:7001,127.0.0.1:7002,127.0.0.1:7003"), ','), pc);
 
   std::mutex log_mu;
@@ -131,10 +132,12 @@ int tool_main(int argc, char** argv) {
   double rps = acked / std::max(secs, 1e-9);
   std::printf("{\"tool\":\"producer\",\"id\":\"%s\",\"topic\":\"%s\",\"sent\":%lld,\"acked\":%lld,\"failed\":%lld,"
               "\"seconds\":%.3f,\"records_per_sec\":%.1f,\"mb_per_sec\":%.3f,\"record_bytes\":%zu,\"acks\":%d,"
-              "\"batch\":%d,\"latency_p50_ms\":%.1f,\"latency_p99_ms\":%.1f,\"latency_max_ms\":%.1f,\"retries\":%lld}\n",
+              "\"batch\":%d,\"latency_p50_ms\":%.1f,\"latency_p99_ms\":%.1f,\"latency_max_ms\":%.1f,\"retries\":%lld,"
+              "\"idempotent\":%s,\"producer_id\":%lld}\n",
               id.c_str(), topic.c_str(), (long long)sent.load(), (long long)acked.load(), (long long)failed.load(),
               secs, rps, rps * double(size) / 1e6, size, pc.acks, pc.batch_records, pct(0.5), pct(0.99), pct(1.0),
-              (long long)producer.retries.load());
+              (long long)producer.retries.load(), pc.idempotence ? "true" : "false",
+              (long long)producer.producer_id());
   return failed > 0 ? 1 : 0;
 }
 

@@ -1,8 +1,9 @@
 {
-  "killed": 3,
-  "new_leader": 2,
-  "election_ms": 588,
+  "killed": 2,
+  "new_leader": 1,
+  "election_ms": 526,
   "broker_leases_lost": 0,
+  "snapshot_installed_on_restart": true,
   "producer": {
     "tool": "producer",
     "id": "p1",
@@ -17,9 +18,11 @@
     "acks": -1,
     "batch": 500,
     "latency_p50_ms": 2,
-    "latency_p99_ms": 38,
-    "latency_max_ms": 170,
-    "retries": 9
+    "latency_p99_ms": 40,
+    "latency_max_ms": 98,
+    "retries": 3,
+    "idempotent": true,
+    "producer_id": 7
   },
   "check": {
     "acknowledged": 70001,

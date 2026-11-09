@@ -203,11 +203,13 @@ void plot_throughput(const Json& rows, const std::string& svg_path) {
   }
   {  // replication factor, acks, fsync
     auto rs = sweep(rows, "replication", "");
+    for (auto* r : sweep(rows, "idempotence", "")) rs.push_back(r);
     for (auto* r : sweep(rows, "fsync", "")) rs.push_back(r);
     std::vector<std::string> labels;
     std::vector<double> vals;
     for (auto* r : rs) {
       if (r->get("sweep").str() == "fsync") labels.push_back("RF=3 all\nfsync each");
+      else if (r->get("sweep").str() == "idempotence") labels.push_back("RF=3 all\nno idemp.");
       else
         labels.push_back("RF=" + int_label(r->get("rf").num()) +
                          (r->get("acks").num() == -1 ? " all" : "\nacks=1"));
@@ -217,7 +219,7 @@ void plot_throughput(const Json& rows, const std::string& svg_path) {
     p.xmin = -0.5;
     p.xmax = vals.size() - 0.5;
     p.ymax = maxv(vals) * 1.2;
-    p.frame("Replication factor, acks and fsync", "6 partitions · batch 500", "", "records / s", krec);
+    p.frame("Replication, acks, idempotence, fsync", "6 partitions · batch 500", "", "records / s", krec);
     double band = pw / std::max<size_t>(1, vals.size());
     for (size_t i = 0; i < vals.size(); i++) {
       double bx = p.px(i) - band * 0.3;

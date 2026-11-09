@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -206,6 +207,92 @@ TEST(Log, AppendRawValidatesContiguityAndCrc) {
   next[next.size() - 1] ^= 1;
   EXPECT_FALSE(follower.append_raw(next, &err));
   EXPECT_EQ(follower.end_offset(), 20);
+}
+
+TEST(Record, ProducerFieldsRoundTrip) {
+  std::string buf;
+  encode_record(&buf, 5, 2, 99, "k", "v", 1234567890123, 41);
+  encode_record(&buf, 6, 2, 99, "k", "v");
+  RecordIterator it(buf);
+  RecordView rv;
+  ASSERT_TRUE(it.next(&rv));
+  EXPECT_EQ(rv.producer_id, 1234567890123);
+  EXPECT_EQ(rv.sequence, 41);
+  ASSERT_TRUE(it.next(&rv));
+  EXPECT_EQ(rv.producer_id, -1);
+  EXPECT_EQ(rv.sequence, -1);
+}
+
+TEST(ProducerState, DuplicatesGapsAndRuns) {
+  ProducerState ps;
+  int64_t dup;
+  int32_t count;
+  EXPECT_EQ(ps.check(7, 0, 3, &dup, &count), ProducerState::Verdict::kNew);
+  for (int i = 0; i < 3; i++) ps.apply(7, i, 10 + i);  // batch seq 0-2 at offsets 10-12
+  EXPECT_EQ(ps.check(7, 0, 3, &dup, &count), ProducerState::Verdict::kDuplicate);  // retry of that batch
+  EXPECT_EQ(dup, 10);
+  EXPECT_EQ(ps.check(7, 3, 2, &dup, &count), ProducerState::Verdict::kNew);
+  EXPECT_EQ(ps.check(7, 2, 2, &dup, &count), ProducerState::Verdict::kPartial);  // seq 2 present, seq 3 missing
+  EXPECT_EQ(dup, 12);
+  EXPECT_EQ(count, 1);
+  ps.apply(9, 0, 13);                                // another producer interleaves
+  for (int i = 3; i < 5; i++) ps.apply(7, i, 11 + i);  // seq 3-4 at offsets 14-15: a new run
+  EXPECT_EQ(ps.check(7, 3, 2, &dup, &count), ProducerState::Verdict::kDuplicate);
+  EXPECT_EQ(dup, 14);
+  EXPECT_EQ(ps.check(7, 0, 3, &dup, &count), ProducerState::Verdict::kDuplicate);  // older than the run
+  EXPECT_EQ(dup, -1);
+  EXPECT_EQ(ps.check(7, 2, 3, &dup, &count), ProducerState::Verdict::kDuplicate);  // spans two runs, all present
+  EXPECT_EQ(ps.check(7, 2, 4, &dup, &count), ProducerState::Verdict::kOutOfOrder);  // ... plus an unknown one
+  EXPECT_EQ(ps.check(7, 8, 1, &dup, &count), ProducerState::Verdict::kNew);  // gap: an abandoned batch
+  int64_t upto;
+  ProducerState back;
+  ASSERT_TRUE(ProducerState::decode(ps.encode(16), &upto, &back));
+  EXPECT_EQ(upto, 16);
+  EXPECT_TRUE(back == ps);
+}
+
+TEST(Log, ProducerStateSurvivesRestartTruncationAndReplication) {
+  std::string dir = fresh_dir("log7");
+  auto batch = [](Log* log, int64_t pid, int32_t seq, int n) {
+    std::vector<RecordInput> in(size_t(n), RecordInput{"k", "v", 0});
+    return log->append(in, 0, 1000, pid, seq);
+  };
+  ProducerState before;
+  {
+    Log log(dir, LogConfig{});
+    batch(&log, 1, 0, 5);
+    batch(&log, 2, 0, 5);
+    log.flush();  // snapshot at offset 10
+    batch(&log, 1, 5, 5);
+    append_n(&log, 3, 0);  // non-idempotent records in between
+    batch(&log, 2, 5, 5);
+    before = log.producers();
+  }
+  {
+    Log log(dir, LogConfig{});  // snapshot + scan of the records after it
+    EXPECT_TRUE(log.producers() == before);
+    int64_t dup;
+    int32_t count;
+    EXPECT_EQ(log.producers().check(2, 5, 5, &dup, &count), ProducerState::Verdict::kDuplicate);
+    EXPECT_EQ(dup, 18);
+    Log follower(fresh_dir("log7f"), LogConfig{});
+    std::string err;
+    ASSERT_TRUE(follower.append_raw(log.read(0, log.end_offset(), 1 << 20), &err)) << err;
+    EXPECT_TRUE(follower.producers() == log.producers());
+    // Truncating below the snapshot discards it and rebuilds from scratch.
+    log.truncate_to(7);
+    // Offsets 7-9 are gone: pid 2 has only seq 0-1 left, so its batch 0-4 is partly present.
+    EXPECT_EQ(log.producers().check(2, 0, 5, &dup, &count), ProducerState::Verdict::kPartial);
+    EXPECT_EQ(dup, 5);
+    EXPECT_EQ(count, 2);
+    EXPECT_EQ(log.producers().check(1, 0, 5, &dup, &count), ProducerState::Verdict::kDuplicate);
+    before = log.producers();
+  }
+  {
+    std::remove((dir + "/producer-snapshot").c_str());
+    Log log(dir, LogConfig{});  // no snapshot: full scan
+    EXPECT_TRUE(log.producers() == before);
+  }
 }
 
 }  // namespace

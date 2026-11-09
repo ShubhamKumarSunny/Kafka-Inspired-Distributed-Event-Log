@@ -23,7 +23,9 @@
 //   Each generation must have exactly one owner per partition.
 // controller-failover: the Raft leader of the ownership service is killed;
 //   the survivors elect a new one before any broker lease runs out, so produce
-//   traffic does not stop.
+//   traffic does not stop. Controllers snapshot every 20 entries here, so
+//   while the killed node is down the leader compacts away the entries it
+//   misses; on restart it must catch up through InstallSnapshot.
 // cluster-restart: every controller and broker is SIGKILLed at once and the
 //   whole cluster restarted from its data directories. Every acknowledged
 //   record must still be readable at its offset, the group's committed offsets
@@ -367,6 +369,7 @@ int controller_failover(const Flags&) {
   reset_dir(out);
   ClusterOptions o;
   o.dir = run_dir("demo-controller");
+  o.controller_args = {"--snapshot-entries=20", "--snapshot-keep=5"};
   Cluster c(o);
   std::printf("== starting cluster in %s\n", c.dir().c_str());
   c.start(true);
@@ -377,7 +380,7 @@ int controller_failover(const Flags&) {
                           "--id=p1"},
                          "producer");
   auto cons = c.consumer({"--group=auditors", "--topics=" + topic, "--id=c1", "--log=" + consumed,
-                          "--idle-exit-ms=4000"},
+                          "--idle-exit-ms=4000", "--commit-interval-ms=100"},
                          "consumer");
   sleep_s(4);
   c.admin({"status"});
@@ -395,9 +398,20 @@ int controller_failover(const Flags&) {
   c.admin({"status"});
   sleep_s(4);
   std::printf("\n== restarting controller %d\n", leader);
-  c.start_node("controller", leader);
+  int64_t t_restart = c.start_node("controller", leader);
   sleep_s(3);
   c.admin({"status"});
+  bool snapshot_installed = false;
+  for (auto& e : c.events()) {
+    if (e.ts < t_restart) continue;
+    if (e.type() == "raft_snapshot_sent" || e.type() == "raft_snapshot_installed") {
+      std::printf("   +%5lld ms  %-13s %-24s %s\n", (long long)(e.ts - t_restart), e.get("node").c_str(),
+                  e.type().c_str(), rest_of(e, {"ts", "node", "type"}).c_str());
+      if (e.type() == "raft_snapshot_installed" && e.get("node") == "controller-" + std::to_string(leader))
+        snapshot_installed = true;
+    }
+  }
+  std::printf("   restarted controller caught up via InstallSnapshot: %s\n", snapshot_installed ? "yes" : "NO");
   Json prod_summary = tool_summary(prod->communicate());
   cons->wait();
   std::printf("\n== producer: %s\n", prod_summary.dump().c_str());
@@ -432,11 +446,12 @@ int controller_failover(const Flags&) {
   summary["new_leader"] = now_leader;
   summary["election_ms"] = t_new - t_kill;
   summary["broker_leases_lost"] = lost_leases;
+  summary["snapshot_installed_on_restart"] = snapshot_installed;
   summary["producer"] = prod_summary;
   summary["check"] = report;
   write_json(out + "/summary.json", summary);
   std::printf("\nresults in %s\n", out.c_str());
-  return report.get("ok").boolean() ? 0 : 1;
+  return report.get("ok").boolean() && snapshot_installed && lost_leases == 0 ? 0 : 1;
 }
 
 // ------------------------------------------------------------------ demo 5

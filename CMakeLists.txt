@@ -56,6 +56,7 @@ add_library(elog_core STATIC
   src/storage/record.cc
   src/storage/epoch_cache.cc
   src/storage/log.cc
+  src/storage/producer_state.cc
   src/raft/raft_storage.cc
   src/raft/raft.cc
   src/controller/state.cc

@@ -301,5 +301,39 @@ TEST_F(StateTest, ApplyIsDeterministic) {
   EXPECT_EQ(g1.SerializeAsString(), g2.SerializeAsString());
 }
 
+TEST_F(StateTest, SnapshotRestoreContinuesIdentically) {
+  for (int b = 1; b <= 3; b++) register_broker(b);
+  create("t", 4, 3);
+  auto j1 = join("g", "", "c1");
+  auto j2 = join("g", "", "c2");
+  join("g", j1.member_id(), "c1");  // both rejoin: generation completes
+  join("g", j2.member_id(), "c2");
+  auto d = [&](ControllerState& s) {
+    pb::DescribeGroupResponse r;
+    s.describe_group("g", &r);
+    return r;
+  };
+  auto desc = d(sm);
+  ASSERT_GT(desc.members_size(), 0);
+  int gen = desc.generation();
+  for (const auto& m : desc.members()) {
+    if (m.assignment_size() > 0) commit(m.member_id(), gen, m.assignment(0).partition(), 42);
+  }
+
+  std::string snap = sm.snapshot();
+  ControllerState restored;
+  restored.restore(snap);
+  EXPECT_EQ(restored.snapshot(), snap);  // nothing lost or reordered
+  EXPECT_EQ(d(restored).SerializeAsString(), d(sm).SerializeAsString());
+
+  // Both continue from the same log and stay identical (indexes matter:
+  // broker epochs and producer ids come from them).
+  pb::Command next;
+  next.mutable_register_broker()->set_broker_id(4);
+  std::string data = next.SerializeAsString();
+  EXPECT_EQ(sm.apply(index + 1, data), restored.apply(index + 1, data));
+  EXPECT_EQ(sm.snapshot(), restored.snapshot());
+}
+
 }  // namespace
 }  // namespace elog

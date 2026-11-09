@@ -18,6 +18,8 @@ int tool_main(int argc, char** argv) {
     std::cerr << "usage: elog-controller --id=N --peers=1=host:port,2=host:port,3=host:port --data=DIR\n"
                  "       [--listen=ADDR] [--broker-session-ms=2000] [--rebalance-timeout-ms=10000]\n"
                  "       [--leader-rebalance-ms=10000] (0: never move leaders back to preferred replicas)\n"
+                 "       [--snapshot-entries=1000] (Raft log entries between snapshots; 0: never compact)\n"
+                 "       [--snapshot-keep=100] (entries kept behind a snapshot for lagging followers)\n"
                  "       [--election-min-ms=400] [--election-max-ms=800] [--raft-heartbeat-ms=80]\n";
     return 2;
   }
@@ -39,6 +41,8 @@ int tool_main(int argc, char** argv) {
   cfg.raft.election_timeout_min_ms = int(f.get_int("election-min-ms", 400));
   cfg.raft.election_timeout_max_ms = int(f.get_int("election-max-ms", 800));
   cfg.raft.heartbeat_ms = int(f.get_int("raft-heartbeat-ms", 80));
+  cfg.raft.snapshot_threshold = f.get_int("snapshot-entries", 1000);
+  cfg.raft.snapshot_keep = f.get_int("snapshot-keep", 100);
   std::string own = cfg.raft.peers[cfg.raft.id];
   cfg.listen_address = f.get("listen", "0.0.0.0:" + own.substr(own.rfind(':') + 1));
   cfg.broker_session_timeout_ms = int(f.get_int("broker-session-ms", 2000));

@@ -44,7 +44,7 @@ offset.
 
 ```
 record = u32 length | u32 crc32 | i64 offset | i32 leader_epoch | i64 timestamp
-         | i32 key_len | key | i32 value_len | value
+         | i64 producer_id | i32 sequence | i32 key_len | key | i32 value_len | value
 ```
 
 * **Read by offset:** binary-search the segment, then the index, then scan at
@@ -55,6 +55,12 @@ record = u32 length | u32 crc32 | i64 offset | i32 leader_epoch | i64 timestamp
   truncated there).
 * **Leader-epoch cache** (`leader-epoch-checkpoint`): `(epoch, start offset)`
   pairs, used to find where a follower's log diverges from a new leader's.
+* **Producer state** (`producer-snapshot`): per producer id, the newest
+  contiguous run of sequence numbers and their offsets (§5). It is derived
+  from the records themselves, kept up to date on every append (leader and
+  follower), snapshotted after each flush, and rebuilt on open from the
+  snapshot plus the records after it. A truncation below the snapshot deletes
+  it and rebuilds from the log.
 * **Durability:** `--fsync=interval` (default, fsync every second, like
   Kafka: durability comes from replication) or `--fsync=each` (fsync before
   every append returns). A killed process loses nothing either way, because the
@@ -101,14 +107,31 @@ in-sync replica, and the new leader was one of them.
 
 ## 3. Ownership service (`src/raft/`, `src/controller/`)
 
-**Raft** (`raft.cc`) is a from-scratch implementation:
+**Raft** (`raft.cc`, `raft_storage.cc`) is a from-scratch implementation:
 
 * leader election with randomized timeouts (400–800 ms) and log replication;
 * the commit rule of §5.4.2 (a new leader commits a no-op in its own term);
 * durable `term`/`votedFor` and a CRC-framed log, fsynced before replying;
-* fast log back-off via `conflict_index`.
+* fast log back-off via `conflict_index`;
+* **Pre-Vote** (Raft thesis §9.6). A node whose election timer fires first
+  asks the others whether they *would* vote for it, without raising its term.
+  They refuse while they still hear from a leader. Without it, a controller
+  that restarts and times out before the leader's heartbeats reach it bumps
+  the term and forces a healthy leader to step down. A regression test
+  restarts a follower 3 times and requires the same leader and term; with
+  Pre-Vote disabled it fails every time.
+* **Snapshots and log compaction.** Every `--snapshot-entries` (1000) applied
+  entries, the applier thread serialises the state machine. It is the only
+  thread that modifies it, so the snapshot is exactly "the state after entry
+  N". Raft does not stop meanwhile. The storage writes `raft-snapshot`
+  atomically, *then* rewrites the log without the entries before
+  N − `snapshot-keep`. A crash in between leaves extra entries, never missing
+  ones. A follower that needs compacted entries receives `InstallSnapshot`. It
+  keeps its log suffix if it matches the snapshot's last entry (figure 13),
+  and the applier restores the state machine from it. Only applied, therefore
+  committed, entries are ever snapshotted.
 
-Snapshots and membership changes are out of scope.
+Membership changes are out of scope (the quorum is fixed at 3 nodes).
 
 **Replicated state machine** (`state.cc`). Every change is a `pb::Command` in
 the Raft log, applied deterministically on all 3 nodes:
@@ -118,6 +141,7 @@ the Raft log, applied deterministically on all 3 nodes:
 | `RegisterBroker` | new broker epoch (= Raft index); a restart of a live broker is treated as a failure first; offline partitions whose last ISR member returns get it as leader |
 | `BrokerDown` | broker fenced; partitions it led get the first live ISR member (replica order) as leader with **leader epoch + 1**; it leaves every ISR. If it was the only ISR member, the partition goes offline (no unclean election) |
 | `CreateTopic` | replicas placed round-robin over live brokers, leaders spread |
+| `InitProducer` | allocates a producer id: the command's Raft index, unique forever |
 | `AlterIsr` | accepted only from the current leader with the current broker epoch, leader epoch **and** partition version; never adds a fenced broker |
 | `ElectPreferred` | moves leadership back to the partition's preferred (first-listed) replica, **leader epoch + 1**; accepted only if the partition version is unchanged and that replica is alive and in the ISR |
 | `JoinGroup`, `RemoveMembers`, `CommitOffsets` | consumer-group protocol (§5) |
@@ -169,8 +193,35 @@ Followers answer `NOT_CONTROLLER` with a leader hint, which
 * Keeps at most one request in flight per partition, so retries never reorder
   records within a partition.
 * On leadership or epoch errors it refreshes metadata and retries until
-  `delivery_timeout`. A retry after a lost ack can duplicate records, which
-  makes delivery **at-least-once**.
+  `delivery_timeout`.
+
+**Idempotence** (on by default, Kafka's `enable.idempotence`). Without it, a
+retry after a lost acknowledgement appends the batch a second time.
+
+1. The producer gets a **producer id** from the controller (`InitProducerId`,
+   the Raft index of the command) and numbers its records per partition:
+   0, 1, 2, ... Every attempt of a batch carries the same `base_sequence`.
+2. Each record stores `(producer_id, sequence)` in the log. Each replica keeps,
+   per producer, the newest *contiguous run*: consecutive sequences at
+   consecutive offsets. A batch is appended atomically, so the batch being
+   retried (the only one in flight) always lies inside that run.
+3. On produce, the leader checks the batch against the run:
+   * **new**: append. Gaps are allowed; they follow batches the producer gave
+     up on.
+   * **duplicate**: answer with the original offsets, computed from the run,
+     and still wait for the HW. No second copy.
+   * **partial**: replication is byte-limited, so a follower can hold only the
+     first records of a batch when the leader dies. The new leader appends
+     only the missing records, and the response says where each part landed.
+4. Because this state is rebuilt from replicated records, it survives
+   failover. The case idempotence exists for: the old leader appended a batch,
+   the follower copied it, the acknowledgement was lost, and the leader died.
+   The retry then reaches the new leader, which recognises it.
+   `ClusterTest.IdempotentRetryAfterLeaderFailover` does exactly that.
+
+In every demo, the number of records in the log equals the number of
+acknowledged records: retries across leader failures, ISR changes and a full
+cluster restart leave no duplicates.
 
 **Consumer groups** use an eager rebalance protocol coordinated by the
 controller:
@@ -206,15 +257,24 @@ processed since the last commit.
 | broker restarts | `RegisterBroker` | follower everywhere; catches up; leader re-adds it to the ISR; 10 s later `ElectPreferred` gives back the leaderships it is preferred for |
 | whole cluster restarts | — | Raft log replayed on every controller; brokers recover their logs (CRC scan, index rebuild) and HW checkpoints, re-register, catch up; committed offsets come back with the Raft state |
 | all ISR members down | — | partition offline until an ISR member returns (no data loss by election) |
-| controller node crashes | Raft election timeout | survivors elect a leader (≈0.4 s); broker leases (2 s) outlast the election |
+| controller node crashes | Raft election timeout | survivors elect a leader (≈0.5 s); broker leases (2 s) outlast the election |
+| controller node restarts | — | Pre-Vote stops it from disturbing the leader; it restores its snapshot, then gets `InstallSnapshot` if the leader compacted past it |
+| producer retries after a lost ack | sequence numbers | the leader (old or new) answers with the original offsets; no duplicate |
 | consumer crashes | group session (6 s) | rebalance; partitions resume from committed offsets |
 | torn write / bad CRC on disk | recovery scan | log truncated at the first bad record; replicas refill it |
 
 ## 7. Guarantees
 
-* **At-least-once delivery.** An acknowledged record is never lost while one
-  in-sync replica holding it survives. Producer retries and consumer restarts
-  can deliver a record more than once.
+* **No loss.** An acknowledged (`acks=all`) record is never lost while one
+  in-sync replica holding it survives.
+* **No duplicates in the log from retries.** With idempotence, a producer's
+  retries never append a record twice, including across leader failover. This
+  holds within one producer session: a producer that restarts gets a new id,
+  so resending data it already sent creates new records.
+* **At-least-once delivery to consumers.** Offsets are committed after
+  processing, so a consumer crash re-delivers what it processed since its last
+  commit. Exactly-once processing would need transactions (offsets committed
+  atomically with output), which are not implemented.
 * **Ordering.** Records are totally ordered within a partition, and therefore
   per key (one key maps to one partition). There is no order across
   partitions.
@@ -233,9 +293,11 @@ processed since the last commit.
 
 ## 8. Limitations / non-goals
 
-* No retention or compaction: logs grow forever. No Raft snapshots: controller
-  restart replays the whole Raft log.
-* No idempotent or transactional producer, so there is no exactly-once.
+* No log retention or compaction on the brokers: partition logs grow forever.
+  The controller's Raft log *is* compacted (snapshots).
+* No transactions, so no exactly-once *processing*. Idempotence covers the
+  produce path only.
+* No Raft membership changes: the controller quorum is fixed.
 * Controller metadata is read from the Raft leader's applied state without a
   ReadIndex round. A partitioned ex-leader could serve slightly stale metadata
   for one election timeout. Clients tolerate this because brokers check

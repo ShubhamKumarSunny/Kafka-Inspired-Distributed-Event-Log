@@ -161,6 +161,11 @@ TEST_F(ClusterTest, ProduceConsumeAcrossLeaderFailure) {
       }
     }
   }
+  // Idempotent retries across the failover left exactly one copy of each record.
+  for (int64_t end = mono_ms() + 1000; mono_ms() < end;) {
+    for (const auto& r : consumer.poll(100)) seen[{r.partition, r.offset}] = std::stoll(r.value);
+  }
+  EXPECT_EQ(seen.size(), 7000u);
   // Every acknowledged record is readable at exactly the acknowledged offset.
   for (const auto& a : acked) {
     auto it = seen.find({a.second.partition, a.second.offset});
@@ -168,6 +173,69 @@ TEST_F(ClusterTest, ProduceConsumeAcrossLeaderFailure) {
     EXPECT_EQ(it->second, a.first);
   }
   consumer.close();
+}
+
+// The case idempotence exists for: the leader appended a batch and the
+// follower copied it, but the acknowledgement was lost and the leader died.
+// The producer retries the same batch on the new leader, which must answer
+// with the original offsets instead of appending a second copy.
+TEST_F(ClusterTest, IdempotentRetryAfterLeaderFailover) {
+  pb::CreateTopicRequest ct;
+  ct.set_name("idem");
+  ct.set_partitions(1);
+  ct.set_replication_factor(3);
+  pb::CreateTopicResponse ctr;
+  ASSERT_TRUE(admin->call(&pb::Controller::Stub::CreateTopic, ct, &ctr));
+  ASSERT_TRUE(wait_until([&] { return full_isr("idem"); }, 10000));
+  pb::InitProducerIdResponse pid;
+  ASSERT_TRUE(admin->call(&pb::Controller::Stub::InitProducerId, pb::InitProducerIdRequest(), &pid));
+  ASSERT_GT(pid.producer_id(), 0);
+
+  pb::ProduceRequest req;
+  req.set_topic("idem");
+  req.set_partition(0);
+  req.set_acks(-1);
+  req.set_timeout_ms(3000);
+  req.set_producer_id(pid.producer_id());
+  req.set_base_sequence(0);
+  for (int i = 0; i < 5; i++) {
+    auto* r = req.add_records();
+    r->set_key("k");
+    r->set_value("v" + std::to_string(i));
+  }
+  auto produce = [&](pb::ProduceResponse* resp) {
+    auto md = metadata();
+    const auto& ps = md.topics(0).partitions(0);
+    std::string addr;
+    for (const auto& b : md.brokers())
+      if (b.id() == ps.leader()) addr = b.address();
+    req.set_leader_epoch(ps.leader_epoch());
+    auto stub = pb::Broker::NewStub(make_channel(addr));
+    grpc::ClientContext ctx;
+    set_deadline_ms(&ctx, 5000);
+    return stub->Produce(&ctx, req, resp).ok() && resp->code() == pb::OK;
+  };
+  pb::ProduceResponse first, again, after_failover;
+  // Brokers learn about a new partition on their next heartbeat.
+  ASSERT_TRUE(wait_until([&] { return produce(&first); }, 5000));
+  ASSERT_TRUE(produce(&again));  // plain retry on the same leader
+  EXPECT_EQ(again.base_offset(), first.base_offset());
+
+  int32_t victim = metadata().topics(0).partitions(0).leader();
+  brokers[victim]->stop();
+  brokers.erase(victim);
+  ASSERT_TRUE(wait_until([&] {
+    auto ps = metadata().topics(0).partitions(0);
+    return ps.leader() >= 0 && ps.leader() != victim;
+  }, 10000));
+  ASSERT_TRUE(wait_until([&] { return produce(&after_failover); }, 10000));
+  EXPECT_EQ(after_failover.base_offset(), first.base_offset());
+  EXPECT_EQ(after_failover.high_watermark(), 5);  // still one copy
+
+  req.set_base_sequence(5);  // the next batch is new
+  pb::ProduceResponse next;
+  ASSERT_TRUE(produce(&next));
+  EXPECT_EQ(next.base_offset(), 5);
 }
 
 TEST_F(ClusterTest, ConsumerGroupRebalanceAndResume) {

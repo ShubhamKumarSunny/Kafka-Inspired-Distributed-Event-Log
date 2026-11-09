@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include <tuple>
 
 #include "common/fileutil.h"
 #include "common/util.h"
@@ -82,6 +83,43 @@ Log::Log(std::string dir, LogConfig cfg)
   }
   next_offset_ = segments_.back()->end;
   epochs_.truncate_from_end(next_offset_);
+  load_producer_state();
+}
+
+std::string Log::producer_snapshot_path() const { return dir_ + "/producer-snapshot"; }
+
+void Log::load_producer_state() {
+  std::string text;
+  int64_t upto = -1;
+  ProducerState snap;
+  if (read_file(producer_snapshot_path(), &text) && ProducerState::decode(text, &upto, &snap) &&
+      upto >= start_offset() && upto <= next_offset_) {
+    producers_ = snap;
+    snapshot_ = snap;
+    snapshot_offset_ = upto;
+    scan_producers(upto);
+  } else {
+    // Unusable (e.g. recovery cut the log below it): delete it, or a later
+    // restart could trust it once new records pass its offset again.
+    if (!text.empty()) ::unlink(producer_snapshot_path().c_str());
+    producers_.clear();
+    snapshot_offset_ = -1;
+    scan_producers(start_offset());
+  }
+}
+
+void Log::scan_producers(int64_t from) {
+  int64_t off = from;
+  while (off < next_offset_) {
+    std::string buf = read(off, next_offset_, 1 << 20);
+    if (buf.empty()) break;
+    RecordIterator it(buf, false);
+    RecordView rv;
+    while (it.next(&rv)) {
+      if (rv.producer_id > 0) producers_.apply(rv.producer_id, rv.sequence, rv.offset);
+      off = rv.offset + 1;
+    }
+  }
 }
 
 Log::~Log() {
@@ -202,7 +240,8 @@ int64_t Log::size_bytes() const {
   return total;
 }
 
-int64_t Log::append(const std::vector<RecordInput>& records, int32_t epoch, int64_t timestamp_ms) {
+int64_t Log::append(const std::vector<RecordInput>& records, int32_t epoch, int64_t timestamp_ms,
+                    int64_t producer_id, int32_t base_sequence) {
   int64_t base = next_offset_;
   if (records.empty()) return base;
   if (epoch > epochs_.latest_epoch()) epochs_.assign(epoch, base);
@@ -215,16 +254,22 @@ int64_t Log::append(const std::vector<RecordInput>& records, int32_t epoch, int6
   for (size_t i = 0; i < records.size(); i++) {
     positions.emplace_back(base + int64_t(i), uint32_t(buf.size()));
     const auto& r = records[i];
+    int32_t seq = producer_id > 0 ? base_sequence + int32_t(i) : -1;
     encode_record(&buf, base + int64_t(i), epoch, r.timestamp_ms ? r.timestamp_ms : timestamp_ms,
-                  r.key, r.value);
+                  r.key, r.value, producer_id > 0 ? producer_id : -1, seq);
   }
   write_active(buf, positions);
+  if (producer_id > 0) {
+    for (size_t i = 0; i < records.size(); i++)
+      producers_.apply(producer_id, base_sequence + int32_t(i), base + int64_t(i));
+  }
   return base;
 }
 
 bool Log::append_raw(std::string_view bytes, std::string* error) {
   std::vector<std::pair<int64_t, uint32_t>> positions;
   std::vector<std::pair<int32_t, int64_t>> new_epochs;
+  std::vector<std::tuple<int64_t, int32_t, int64_t>> produced;  // (producer, sequence, offset)
   int32_t last_epoch = epochs_.latest_epoch();
   int64_t expected = next_offset_;
   RecordIterator it(bytes, true);
@@ -245,6 +290,7 @@ bool Log::append_raw(std::string_view bytes, std::string* error) {
       last_epoch = rv.epoch;
     }
     positions.emplace_back(rv.offset, uint32_t(pos));
+    if (rv.producer_id > 0) produced.emplace_back(rv.producer_id, rv.sequence, rv.offset);
     pos = it.position();
     expected++;
   }
@@ -255,6 +301,7 @@ bool Log::append_raw(std::string_view bytes, std::string* error) {
   if (positions.empty()) return true;
   for (const auto& e : new_epochs) epochs_.assign(e.first, e.second);
   write_active(std::string(bytes), positions);
+  for (const auto& [pid, seq, off] : produced) producers_.apply(pid, seq, off);
   return true;
 }
 
@@ -410,12 +457,31 @@ void Log::truncate_to(int64_t offset) {
   ::fsync(s->log_fd);
   fsync_dir(dir_);
   epochs_.truncate_from_end(next_offset_);
+  // Rebuild the producer state without the removed records: from the
+  // snapshot if it is still below the new end, otherwise from scratch (the
+  // snapshot then describes records that no longer exist and must go).
+  if (snapshot_offset_ >= 0 && snapshot_offset_ <= next_offset_) {
+    producers_ = snapshot_;
+    scan_producers(snapshot_offset_);
+  } else {
+    if (snapshot_offset_ >= 0) ::unlink(producer_snapshot_path().c_str());
+    snapshot_offset_ = -1;
+    producers_.clear();
+    scan_producers(start_offset());
+  }
 }
 
 void Log::flush() {
   Segment* s = segments_.back().get();
   ::fsync(s->log_fd);
   ::fsync(s->idx_fd);
+  // Every record below next_offset_ is now durable, so a snapshot at
+  // next_offset_ never refers to records a crash could lose.
+  if (producers_.size() > 0 && snapshot_offset_ != next_offset_) {
+    write_file_atomic(producer_snapshot_path(), producers_.encode(next_offset_));
+    snapshot_ = producers_;
+    snapshot_offset_ = next_offset_;
+  }
 }
 
 }  // namespace elog

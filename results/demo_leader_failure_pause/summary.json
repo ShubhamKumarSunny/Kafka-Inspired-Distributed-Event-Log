@@ -15,21 +15,23 @@
     "record_bytes": 100,
     "acks": -1,
     "batch": 500,
-    "latency_p50_ms": 2,
-    "latency_p99_ms": 2185,
-    "latency_max_ms": 2558,
-    "retries": 7
+    "latency_p50_ms": 3,
+    "latency_p99_ms": 2188,
+    "latency_max_ms": 2559,
+    "retries": 9,
+    "idempotent": true,
+    "producer_id": 7
   },
   "check": {
     "acknowledged": 75001,
     "producer_failures": 0,
-    "log_records": 75006,
+    "log_records": 75001,
     "acked_missing_from_log": 0,
     "acked_at_wrong_offset": 0,
-    "log_duplicates": 5,
+    "log_duplicates": 0,
     "key_order_violations": 0,
-    "consumed_records": 75006,
-    "consumed_unique": 75006,
+    "consumed_records": 75001,
+    "consumed_unique": 75001,
     "redelivered": 0,
     "acked_never_consumed": 0,
     "offset_gaps": 0,
@@ -38,12 +40,12 @@
     "ok": true
   },
   "recovery": {
-    "failure_ts": 1794210326681,
-    "detection_ms": 1878,
-    "election_ms": 76,
+    "failure_ts": 1794213071435,
+    "detection_ms": 1947,
+    "election_ms": 13,
     "new_leader": 2,
     "new_epoch": 1,
-    "catchup_ms": 603,
+    "catchup_ms": 597,
     "total_ms": 2557
   }
 }

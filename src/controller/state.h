@@ -21,6 +21,11 @@ class ControllerState {
   // Applies one committed command; returns a serialized pb::CommandResult.
   std::string apply(int64_t index, const std::string& data);
 
+  // Raft snapshot support: the whole state, and replacing it. Serialisation
+  // is deterministic (ordered maps), so equal states give equal bytes.
+  std::string snapshot() const;
+  void restore(const std::string& data);
+
   // Only the Raft leader emits EVENT lines, so each event is logged once.
   void set_event_logging(bool on) { log_events_ = on; }
 

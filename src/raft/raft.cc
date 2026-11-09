@@ -12,6 +12,7 @@ namespace {
 const char* role_name(RaftNode::Role r) {
   switch (r) {
     case RaftNode::Role::kFollower: return "follower";
+    case RaftNode::Role::kPreCandidate: return "pre-candidate";
     case RaftNode::Role::kCandidate: return "candidate";
     case RaftNode::Role::kLeader: return "leader";
   }
@@ -31,6 +32,11 @@ class RaftService final : public pb::Raft::Service {
     node_->handle_append(*req, resp);
     return grpc::Status::OK;
   }
+  grpc::Status InstallSnapshot(grpc::ServerContext*, const pb::SnapshotRequest* req,
+                               pb::SnapshotResponse* resp) override {
+    node_->handle_snapshot(*req, resp);
+    return grpc::Status::OK;
+  }
 
  private:
   RaftNode* node_;
@@ -38,17 +44,25 @@ class RaftService final : public pb::Raft::Service {
 
 }  // namespace
 
-RaftNode::RaftNode(RaftConfig cfg, ApplyFn apply)
+RaftNode::RaftNode(RaftConfig cfg, ApplyFn apply, SnapshotFn snapshot, RestoreFn restore)
     : cfg_(std::move(cfg)),
       apply_(std::move(apply)),
+      snapshot_(std::move(snapshot)),
+      restore_(std::move(restore)),
       service_(std::make_unique<RaftService>(this)),
       storage_(cfg_.data_dir),
       rng_(std::random_device{}() ^ uint32_t(cfg_.id * 7919)) {
   current_term_ = storage_.term();
   voted_for_ = storage_.voted_for();
+  if (storage_.snapshot_index() > 0) {
+    // Everything in the snapshot is committed; replay starts after it.
+    if (restore_) restore_(storage_.snapshot_data());
+    commit_index_ = last_applied_ = storage_.snapshot_index();
+  }
   reset_election_deadline();
-  ELOG(INFO) << "raft node " << cfg_.id << " starting: term=" << current_term_
-             << " log=" << storage_.last_index() << " entries";
+  ELOG(INFO) << "raft node " << cfg_.id << " starting: term=" << current_term_ << " snapshot@"
+             << storage_.snapshot_index() << " log=[" << storage_.first_index() << ".."
+             << storage_.last_index() << "]";
 }
 
 RaftNode::~RaftNode() { stop(); }
@@ -111,6 +125,8 @@ void RaftNode::fill_status(pb::StatusResponse* out) const {
   out->set_commit_index(commit_index_);
   out->set_last_applied(last_applied_);
   out->set_last_log_index(storage_.last_index());
+  out->set_snapshot_index(storage_.snapshot_index());
+  out->set_first_log_index(storage_.first_index());
 }
 
 // ------------------------------------------------------------ role changes
@@ -129,6 +145,16 @@ void RaftNode::become_follower(int64_t term) {
     role_ = Role::kFollower;
     reset_election_deadline();
   }
+  cv_.notify_all();
+}
+
+void RaftNode::start_pre_vote() {
+  role_ = Role::kPreCandidate;
+  leader_id_ = -1;
+  pre_votes_ = {cfg_.id};
+  pre_vote_round_++;
+  reset_election_deadline();
+  if (pre_votes_.size() >= majority()) start_election();
   cv_.notify_all();
 }
 
@@ -223,7 +249,7 @@ void RaftNode::ticker_loop() {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     std::lock_guard<std::mutex> g(mu_);
     if (stopping_) return;
-    if (role_ != Role::kLeader && mono_ms() >= election_deadline_) start_election();
+    if (role_ != Role::kLeader && mono_ms() >= election_deadline_) start_pre_vote();
   }
 }
 
@@ -234,6 +260,37 @@ void RaftNode::peer_loop(int32_t peer) {
     int64_t now = mono_ms();
     if (now < retry_after_[peer]) {
       cv_.wait_for(lk, std::chrono::milliseconds(retry_after_[peer] - now));
+      continue;
+    }
+
+    if (role_ == Role::kPreCandidate && pre_vote_sent_round_[peer] != pre_vote_round_) {
+      int64_t round = pre_vote_round_;
+      pre_vote_sent_round_[peer] = round;
+      pb::VoteRequest req;
+      req.set_term(current_term_ + 1);
+      req.set_candidate_id(cfg_.id);
+      req.set_last_log_index(storage_.last_index());
+      req.set_last_log_term(storage_.term_at(storage_.last_index()));
+      req.set_pre_vote(true);
+      lk.unlock();
+      pb::VoteResponse resp;
+      grpc::ClientContext ctx;
+      set_deadline_ms(&ctx, cfg_.rpc_timeout_ms);
+      grpc::Status st = stub->RequestVote(&ctx, req, &resp);
+      lk.lock();
+      if (!st.ok()) {
+        if (pre_vote_round_ == round) pre_vote_sent_round_[peer] = -1;  // retry in this round
+        retry_after_[peer] = mono_ms() + cfg_.heartbeat_ms;
+        continue;
+      }
+      if (resp.term() > current_term_) {
+        become_follower(resp.term());
+        continue;
+      }
+      if (role_ == Role::kPreCandidate && pre_vote_round_ == round && resp.granted()) {
+        pre_votes_.insert(peer);
+        if (pre_votes_.size() >= majority()) start_election();
+      }
       continue;
     }
 
@@ -269,6 +326,10 @@ void RaftNode::peer_loop(int32_t peer) {
 
     if (role_ == Role::kLeader) {
       int64_t next = next_index_[peer];
+      if (next < storage_.first_index() || storage_.term_at(next - 1) < 0) {
+        send_snapshot(peer, stub.get(), lk);  // the entries it needs were compacted
+        continue;
+      }
       bool has_entries = next <= storage_.last_index();
       if (!has_entries && now < next_heartbeat_[peer]) {
         cv_.wait_for(lk, std::chrono::milliseconds(next_heartbeat_[peer] - now));
@@ -281,7 +342,7 @@ void RaftNode::peer_loop(int32_t peer) {
       req.set_prev_log_term(storage_.term_at(next - 1));
       req.set_leader_commit(commit_index_);
       int64_t last = std::min<int64_t>(storage_.last_index(), next - 1 + int64_t(cfg_.max_entries_per_append));
-      for (int64_t i = next; i <= last; i++) *req.add_entries() = storage_.entries()[size_t(i - 1)];
+      for (int64_t i = next; i <= last; i++) *req.add_entries() = storage_.entry(i);
       int64_t term = current_term_;
       lk.unlock();
       pb::AppendResponse resp;
@@ -313,15 +374,74 @@ void RaftNode::peer_loop(int32_t peer) {
   }
 }
 
+void RaftNode::send_snapshot(int32_t peer, pb::Raft::Stub* stub, std::unique_lock<std::mutex>& lk) {
+  pb::SnapshotRequest req;
+  req.set_term(current_term_);
+  req.set_leader_id(cfg_.id);
+  req.set_last_included_index(storage_.snapshot_index());
+  req.set_last_included_term(storage_.snapshot_term());
+  req.set_data(storage_.snapshot_data());
+  int64_t term = current_term_;
+  lk.unlock();
+  pb::SnapshotResponse resp;
+  grpc::ClientContext ctx;
+  set_deadline_ms(&ctx, cfg_.snapshot_rpc_timeout_ms);
+  grpc::Status st = stub->InstallSnapshot(&ctx, req, &resp);
+  lk.lock();
+  next_heartbeat_[peer] = mono_ms() + cfg_.heartbeat_ms;
+  if (!st.ok()) {
+    retry_after_[peer] = mono_ms() + cfg_.heartbeat_ms;
+    return;
+  }
+  if (resp.term() > current_term_) {
+    become_follower(resp.term());
+    return;
+  }
+  if (role_ != Role::kLeader || current_term_ != term || !resp.success()) return;
+  match_index_[peer] = std::max(match_index_[peer], req.last_included_index());
+  next_index_[peer] = match_index_[peer] + 1;
+  EVENT("raft_snapshot_sent") << " to=" << peer << " index=" << req.last_included_index()
+                              << " bytes=" << req.data().size();
+  advance_commit();
+}
+
+// Called by the applier with the lock held, right after it applied entries.
+void RaftNode::maybe_snapshot(std::unique_lock<std::mutex>& lk) {
+  if (!snapshot_ || cfg_.snapshot_threshold <= 0) return;
+  int64_t index = last_applied_;
+  if (index - storage_.snapshot_index() < cfg_.snapshot_threshold || !storage_.has_entry(index)) return;
+  int64_t term = storage_.term_at(index);
+  lk.unlock();
+  // Only this thread changes the state machine, so it is exactly the state
+  // after `index` - serialise it without blocking Raft.
+  std::string data = snapshot_();
+  lk.lock();
+  if (index <= storage_.snapshot_index() || !storage_.has_entry(index)) return;  // a leader's snapshot won
+  int64_t dropped_before = storage_.first_index();
+  storage_.compact(index, term, std::move(data), cfg_.snapshot_keep);
+  EVENT("raft_snapshot") << " index=" << index << " term=" << term << " bytes="
+                         << storage_.snapshot_data().size() << " log_entries_dropped="
+                         << (storage_.first_index() - dropped_before);
+}
+
 void RaftNode::apply_loop() {
   std::unique_lock<std::mutex> lk(mu_);
   while (true) {
     cv_.wait(lk, [&] { return stopping_ || last_applied_ < commit_index_; });
     if (stopping_) return;
-    std::vector<std::pair<int64_t, pb::LogEntry>> batch;
-    for (int64_t i = last_applied_ + 1; i <= commit_index_; i++) {
-      batch.emplace_back(i, storage_.entries()[size_t(i - 1)]);
+    if (last_applied_ < storage_.snapshot_index()) {
+      // A snapshot from the leader replaced entries we have not applied.
+      int64_t index = storage_.snapshot_index();
+      std::string data = storage_.snapshot_data();
+      lk.unlock();
+      if (restore_) restore_(data);
+      lk.lock();
+      last_applied_ = std::max(last_applied_, index);
+      apply_cv_.notify_all();
+      continue;
     }
+    std::vector<std::pair<int64_t, pb::LogEntry>> batch;
+    for (int64_t i = last_applied_ + 1; i <= commit_index_; i++) batch.emplace_back(i, storage_.entry(i));
     lk.unlock();
     std::vector<std::string> results;
     results.reserve(batch.size());
@@ -342,6 +462,7 @@ void RaftNode::apply_loop() {
       }
     }
     apply_cv_.notify_all();
+    maybe_snapshot(lk);
   }
 }
 
@@ -349,11 +470,19 @@ void RaftNode::apply_loop() {
 
 void RaftNode::handle_vote(const pb::VoteRequest& req, pb::VoteResponse* resp) {
   std::lock_guard<std::mutex> g(mu_);
-  if (req.term() > current_term_) become_follower(req.term());
   int64_t my_last = storage_.last_index();
   int64_t my_last_term = storage_.term_at(my_last);
   bool up_to_date = req.last_log_term() > my_last_term ||
                     (req.last_log_term() == my_last_term && req.last_log_index() >= my_last);
+  if (req.pre_vote()) {
+    // Answer without changing any state: would a real vote in req.term win?
+    bool leader_alive = role_ == Role::kLeader ||
+                        (leader_id_ >= 0 && mono_ms() - last_leader_contact_ < cfg_.election_timeout_min_ms);
+    resp->set_term(current_term_);
+    resp->set_granted(req.term() > current_term_ && up_to_date && !leader_alive);
+    return;
+  }
+  if (req.term() > current_term_) become_follower(req.term());
   bool grant = req.term() == current_term_ && up_to_date &&
                (voted_for_ == -1 || voted_for_ == req.candidate_id());
   if (grant) {
@@ -377,24 +506,29 @@ void RaftNode::handle_append(const pb::AppendRequest& req, pb::AppendResponse* r
     leader_id_ = req.leader_id();
     ELOG(INFO) << "following leader " << leader_id_ << " in term " << current_term_;
   }
+  last_leader_contact_ = mono_ms();
   reset_election_deadline();
   resp->set_term(current_term_);
 
   int64_t prev = req.prev_log_index();
+  int64_t snap = storage_.snapshot_index();
   if (prev > storage_.last_index()) {
     resp->set_conflict_index(storage_.last_index() + 1);
     return;
   }
-  if (prev > 0 && storage_.term_at(prev) != req.prev_log_term()) {
+  // Entries up to the snapshot are committed, so they match the leader's;
+  // only check (and accept) what comes after it.
+  if (prev > snap && storage_.term_at(prev) != req.prev_log_term()) {
     int64_t conflict_term = storage_.term_at(prev);
     int64_t first = prev;
-    while (first > 1 && storage_.term_at(first - 1) == conflict_term) first--;
+    while (first - 1 > snap && storage_.term_at(first - 1) == conflict_term) first--;
     resp->set_conflict_index(first);
     return;
   }
   std::vector<pb::LogEntry> to_append;
   for (int i = 0; i < req.entries_size(); i++) {
     int64_t idx = prev + 1 + i;
+    if (idx <= snap) continue;
     if (!to_append.empty() || idx > storage_.last_index()) {
       to_append.push_back(req.entries(i));
     } else if (storage_.term_at(idx) != req.entries(i).term()) {
@@ -414,6 +548,27 @@ void RaftNode::handle_append(const pb::AppendRequest& req, pb::AppendResponse* r
   }
   resp->set_success(true);
   resp->set_match_index(last_new);
+}
+
+void RaftNode::handle_snapshot(const pb::SnapshotRequest& req, pb::SnapshotResponse* resp) {
+  std::lock_guard<std::mutex> g(mu_);
+  resp->set_success(false);
+  if (req.term() < current_term_) {
+    resp->set_term(current_term_);
+    return;
+  }
+  if (req.term() > current_term_ || role_ != Role::kFollower) become_follower(req.term());
+  leader_id_ = req.leader_id();
+  last_leader_contact_ = mono_ms();
+  reset_election_deadline();
+  resp->set_term(current_term_);
+  resp->set_success(true);
+  if (req.last_included_index() <= commit_index_) return;  // we already have all of it
+  storage_.install_snapshot(req.last_included_index(), req.last_included_term(), req.data());
+  commit_index_ = req.last_included_index();  // the applier restores it
+  EVENT("raft_snapshot_installed") << " index=" << req.last_included_index() << " from=" << req.leader_id()
+                                   << " bytes=" << req.data().size();
+  cv_.notify_all();
 }
 
 }  // namespace elog
