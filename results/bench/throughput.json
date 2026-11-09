@@ -1,0 +1,353 @@
+[
+  {
+    "sweep": "partitions",
+    "partitions": 1,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 480769.2,
+    "mb_per_sec": 48.07692,
+    "latency_p50_ms": 348.0,
+    "latency_p99_ms": 437.0,
+    "runs": [
+      512163.9,
+      427807.5,
+      480769.2
+    ]
+  },
+  {
+    "sweep": "partitions",
+    "partitions": 2,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 637958.5,
+    "mb_per_sec": 63.79585,
+    "latency_p50_ms": 234.0,
+    "latency_p99_ms": 292.0,
+    "runs": [
+      770712.9,
+      605143.7,
+      637958.5
+    ]
+  },
+  {
+    "sweep": "partitions",
+    "partitions": 3,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 670016.8,
+    "mb_per_sec": 67.00168000000001,
+    "latency_p50_ms": 207.0,
+    "latency_p99_ms": 298.0,
+    "runs": [
+      731261.4,
+      670016.8,
+      454545.5
+    ]
+  },
+  {
+    "sweep": "partitions",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 637958.5,
+    "mb_per_sec": 63.79585,
+    "latency_p50_ms": 236.0,
+    "latency_p99_ms": 363.0,
+    "runs": [
+      637958.5,
+      626959.2,
+      781250.0
+    ]
+  },
+  {
+    "sweep": "partitions",
+    "partitions": 12,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 720720.7,
+    "mb_per_sec": 72.07207,
+    "latency_p50_ms": 163.0,
+    "latency_p99_ms": 261.0,
+    "runs": [
+      975609.8,
+      702987.7,
+      720720.7
+    ]
+  },
+  {
+    "sweep": "replication",
+    "partitions": 6,
+    "rf": 1,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 1762114.5,
+    "mb_per_sec": 176.21145,
+    "latency_p50_ms": 60.0,
+    "latency_p99_ms": 77.0,
+    "runs": [
+      1762114.5,
+      1801801.8,
+      637958.5
+    ]
+  },
+  {
+    "sweep": "replication",
+    "partitions": 6,
+    "rf": 2,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 1069518.7,
+    "mb_per_sec": 106.95187,
+    "latency_p50_ms": 110.0,
+    "latency_p99_ms": 162.0,
+    "runs": [
+      1069518.7,
+      858369.1,
+      1238390.1
+    ]
+  },
+  {
+    "sweep": "replication",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 856531.0,
+    "mb_per_sec": 85.6531,
+    "latency_p50_ms": 143.0,
+    "latency_p99_ms": 209.0,
+    "runs": [
+      849256.9,
+      856531.0,
+      928074.2
+    ]
+  },
+  {
+    "sweep": "replication",
+    "partitions": 6,
+    "rf": 3,
+    "acks": 1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 824742.3,
+    "mb_per_sec": 82.47423,
+    "latency_p50_ms": 160.0,
+    "latency_p99_ms": 324.0,
+    "runs": [
+      997506.2,
+      728597.4,
+      824742.3
+    ]
+  },
+  {
+    "sweep": "batch",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 1,
+    "size": 100,
+    "records": 20000,
+    "fsync": "interval",
+    "records_per_sec": 4587.2,
+    "mb_per_sec": 0.45872,
+    "latency_p50_ms": 2236.0,
+    "latency_p99_ms": 4294.0,
+    "runs": [
+      4630.7,
+      4587.2,
+      4549.6
+    ]
+  },
+  {
+    "sweep": "batch",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 10,
+    "size": 100,
+    "records": 200000,
+    "fsync": "interval",
+    "records_per_sec": 39116.0,
+    "mb_per_sec": 3.9116,
+    "latency_p50_ms": 2646.0,
+    "latency_p99_ms": 4982.0,
+    "runs": [
+      39116.0,
+      41736.2,
+      35442.1
+    ]
+  },
+  {
+    "sweep": "batch",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 100,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 238521.2,
+    "mb_per_sec": 23.85212,
+    "latency_p50_ms": 662.0,
+    "latency_p99_ms": 843.0,
+    "runs": [
+      238521.2,
+      223838.8,
+      253968.3
+    ]
+  },
+  {
+    "sweep": "batch",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 600600.6,
+    "mb_per_sec": 60.06006,
+    "latency_p50_ms": 243.0,
+    "latency_p99_ms": 383.0,
+    "runs": [
+      547945.2,
+      600600.6,
+      609756.1
+    ]
+  },
+  {
+    "sweep": "batch",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 2000,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 867679.0,
+    "mb_per_sec": 86.7679,
+    "latency_p50_ms": 165.0,
+    "latency_p99_ms": 262.0,
+    "runs": [
+      867679.0,
+      728597.4,
+      968523.0
+    ]
+  },
+  {
+    "sweep": "record_size",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "interval",
+    "records_per_sec": 694444.4,
+    "mb_per_sec": 69.44444,
+    "latency_p50_ms": 203.0,
+    "latency_p99_ms": 301.0,
+    "runs": [
+      694444.4,
+      744879.0,
+      583941.6
+    ]
+  },
+  {
+    "sweep": "record_size",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 1000,
+    "records": 40000,
+    "fsync": "interval",
+    "records_per_sec": 161290.3,
+    "mb_per_sec": 161.2903,
+    "latency_p50_ms": 181.0,
+    "latency_p99_ms": 229.0,
+    "runs": [
+      185185.2,
+      135135.1,
+      161290.3
+    ]
+  },
+  {
+    "sweep": "record_size",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 50,
+    "size": 10000,
+    "records": 20000,
+    "fsync": "interval",
+    "records_per_sec": 13495.3,
+    "mb_per_sec": 134.953,
+    "latency_p50_ms": 653.0,
+    "latency_p99_ms": 1385.0,
+    "runs": [
+      17271.2,
+      13495.3,
+      7496.3
+    ]
+  },
+  {
+    "records": 400000,
+    "seconds": 0.808,
+    "records_per_sec": 495049.50495049503,
+    "sweep": "consumer",
+    "partitions": 6,
+    "rf": 3,
+    "size": 100
+  },
+  {
+    "sweep": "fsync",
+    "partitions": 6,
+    "rf": 3,
+    "acks": -1,
+    "batch": 500,
+    "size": 100,
+    "records": 400000,
+    "fsync": "each",
+    "records_per_sec": 966183.6,
+    "mb_per_sec": 96.61836,
+    "latency_p50_ms": 150.0,
+    "latency_p99_ms": 201.0,
+    "runs": [
+      1036269.4,
+      896861.0,
+      966183.6
+    ]
+  }
+]

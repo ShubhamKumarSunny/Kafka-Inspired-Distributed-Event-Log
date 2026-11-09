@@ -1,0 +1,65 @@
+{
+  "rebalances": [
+    {
+      "generation": 1,
+      "took_ms": 0,
+      "reason": "member_joined_c1-6",
+      "assignment": {
+        "c1-6": "[clicks-0,clicks-1,clicks-2,clicks-3,clicks-4,clicks-5]"
+      }
+    },
+    {
+      "generation": 2,
+      "took_ms": 715,
+      "reason": "member_joined_c2-12",
+      "assignment": {
+        "c1-6": "[clicks-0,clicks-2,clicks-4]",
+        "c2-12": "[clicks-1,clicks-3,clicks-5]"
+      }
+    },
+    {
+      "generation": 3,
+      "took_ms": 700,
+      "reason": "member_joined_c3-33",
+      "assignment": {
+        "c1-6": "[clicks-0,clicks-3]",
+        "c2-12": "[clicks-1,clicks-4]",
+        "c3-33": "[clicks-2,clicks-5]"
+      }
+    },
+    {
+      "generation": 4,
+      "took_ms": 721,
+      "reason": "left_group",
+      "assignment": {
+        "c1-6": "[clicks-0,clicks-2,clicks-4]",
+        "c3-33": "[clicks-1,clicks-3,clicks-5]"
+      }
+    },
+    {
+      "generation": 5,
+      "took_ms": 367,
+      "reason": "session_timeout",
+      "assignment": {
+        "c1-6": "[clicks-0,clicks-1,clicks-2,clicks-3,clicks-4,clicks-5]"
+      }
+    }
+  ],
+  "check": {
+    "acknowledged": 90001,
+    "producer_failures": 0,
+    "log_records": 90001,
+    "acked_missing_from_log": 0,
+    "acked_at_wrong_offset": 0,
+    "log_duplicates": 0,
+    "key_order_violations": 0,
+    "consumed_records": 90422,
+    "consumed_unique": 90001,
+    "redelivered": 421,
+    "acked_never_consumed": 0,
+    "offset_gaps": 0,
+    "generations": 5,
+    "ownership_conflicts": 0,
+    "ok": true
+  }
+}

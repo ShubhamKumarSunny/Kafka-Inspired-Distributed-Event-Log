@@ -1,0 +1,78 @@
+{
+  "committed_before": {
+    "0": 7860,
+    "1": 10096,
+    "2": 10100
+  },
+  "committed_after": {
+    "0": 7860,
+    "1": 10096,
+    "2": 10100
+  },
+  "resumed_at": {
+    "0": 7860,
+    "1": 10096,
+    "2": 10100
+  },
+  "records_before_crash": 50000,
+  "restart_to_brokers_registered_ms": 523,
+  "restart_to_full_isr_ms": 1375,
+  "first_write_after_restart_ms": 19,
+  "producer_before": {
+    "tool": "producer",
+    "id": "p1",
+    "topic": "ledger",
+    "sent": 50000,
+    "acked": 50000,
+    "failed": 0,
+    "seconds": 5.002,
+    "records_per_sec": 9996,
+    "mb_per_sec": 1,
+    "record_bytes": 100,
+    "acks": -1,
+    "batch": 500,
+    "latency_p50_ms": 2,
+    "latency_p99_ms": 23,
+    "latency_max_ms": 76,
+    "retries": 3
+  },
+  "producer_after": {
+    "tool": "producer",
+    "id": "p2",
+    "topic": "ledger",
+    "sent": 75001,
+    "acked": 75001,
+    "failed": 0,
+    "seconds": 15.004,
+    "records_per_sec": 4998.7,
+    "mb_per_sec": 0.5,
+    "record_bytes": 100,
+    "acks": -1,
+    "batch": 500,
+    "latency_p50_ms": 2,
+    "latency_p99_ms": 7,
+    "latency_max_ms": 67,
+    "retries": 2
+  },
+  "check": {
+    "acknowledged": 125001,
+    "producer_failures": 0,
+    "log_records": 125007,
+    "acked_missing_from_log": 0,
+    "acked_at_wrong_offset": 0,
+    "log_duplicates": 6,
+    "key_order_violations": 0,
+    "consumed_records": 126594,
+    "consumed_unique": 125007,
+    "redelivered": 1587,
+    "acked_never_consumed": 0,
+    "offset_gaps": 0,
+    "generations": 2,
+    "ownership_conflicts": 0,
+    "ok": true,
+    "committed_offsets_unchanged": true,
+    "prerestart_records_changed": 0,
+    "resumed_from_committed": true,
+    "leaders_balanced_after_restart": true
+  }
+}

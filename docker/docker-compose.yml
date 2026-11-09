@@ -1,0 +1,52 @@
+# 3 controller (Raft) nodes + 3 brokers on one Docker network.
+#
+#   docker compose -f docker/docker-compose.yml up -d --build
+#   docker compose -f docker/docker-compose.yml run --rm tools elog-admin $C create-topic orders --partitions=3 --rf=3
+#   docker compose -f docker/docker-compose.yml run --rm tools elog-producer $C --topic=orders --count=100000
+#   docker compose -f docker/docker-compose.yml kill broker1          # fault injection
+# where C=--controllers=controller1:7001,controller2:7001,controller3:7001
+x-node: &node
+  image: elog:latest
+  build: {context: .., dockerfile: docker/Dockerfile}
+  restart: "no"
+
+x-controller-peers: &peers "--peers=1=controller1:7001,2=controller2:7001,3=controller3:7001"
+x-controllers: &controllers "--controllers=controller1:7001,controller2:7001,controller3:7001"
+
+services:
+  controller1:
+    <<: *node
+    command: ["elog-controller", "--id=1", *peers, "--data=/data"]
+    volumes: [controller1:/data]
+  controller2:
+    <<: *node
+    command: ["elog-controller", "--id=2", *peers, "--data=/data"]
+    volumes: [controller2:/data]
+  controller3:
+    <<: *node
+    command: ["elog-controller", "--id=3", *peers, "--data=/data"]
+    volumes: [controller3:/data]
+  broker1:
+    <<: *node
+    command: ["elog-broker", "--id=1", "--listen=0.0.0.0:9001", "--advertise=broker1:9001", *controllers, "--data=/data"]
+    volumes: [broker1:/data]
+  broker2:
+    <<: *node
+    command: ["elog-broker", "--id=2", "--listen=0.0.0.0:9001", "--advertise=broker2:9001", *controllers, "--data=/data"]
+    volumes: [broker2:/data]
+  broker3:
+    <<: *node
+    command: ["elog-broker", "--id=3", "--listen=0.0.0.0:9001", "--advertise=broker3:9001", *controllers, "--data=/data"]
+    volumes: [broker3:/data]
+  tools:
+    <<: *node
+    profiles: [tools]
+    command: ["elog-admin", *controllers, "status"]
+
+volumes:
+  controller1:
+  controller2:
+  controller3:
+  broker1:
+  broker2:
+  broker3:

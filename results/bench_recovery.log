@@ -1,0 +1,19 @@
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=1000ms trial=0: detection=992 election=196 catchup=10 total=1198 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=1000ms trial=1: detection=929 election=178 catchup=15 total=1122 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=1000ms trial=2: detection=871 election=50 catchup=43 total=964 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=2000ms trial=0: detection=2028 election=70 catchup=34 total=2132 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=2000ms trial=1: detection=1884 election=65 catchup=36 total=1985 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=2000ms trial=2: detection=1892 election=102 catchup=34 total=2028 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=4000ms trial=0: detection=3964 election=16 catchup=68 total=4048 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=4000ms trial=1: detection=3873 election=21 catchup=77 total=3971 ms
+created topic rec: 3 partitions, rf=3, min.insync.replicas=2
+session=4000ms trial=2: detection=3953 election=24 catchup=77 total=4054 ms
+wrote /Users/shubham/Desktop/Distri project/results/bench/recovery.json

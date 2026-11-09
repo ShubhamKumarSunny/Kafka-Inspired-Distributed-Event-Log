@@ -1,0 +1,41 @@
+{
+  "killed": 3,
+  "new_leader": 2,
+  "election_ms": 588,
+  "broker_leases_lost": 0,
+  "producer": {
+    "tool": "producer",
+    "id": "p1",
+    "topic": "audit",
+    "sent": 70001,
+    "acked": 70001,
+    "failed": 0,
+    "seconds": 14.003,
+    "records_per_sec": 4999,
+    "mb_per_sec": 0.5,
+    "record_bytes": 100,
+    "acks": -1,
+    "batch": 500,
+    "latency_p50_ms": 2,
+    "latency_p99_ms": 38,
+    "latency_max_ms": 170,
+    "retries": 9
+  },
+  "check": {
+    "acknowledged": 70001,
+    "producer_failures": 0,
+    "log_records": 70001,
+    "acked_missing_from_log": 0,
+    "acked_at_wrong_offset": 0,
+    "log_duplicates": 0,
+    "key_order_violations": 0,
+    "consumed_records": 70001,
+    "consumed_unique": 70001,
+    "redelivered": 0,
+    "acked_never_consumed": 0,
+    "offset_gaps": 0,
+    "generations": 1,
+    "ownership_conflicts": 0,
+    "ok": true
+  }
+}

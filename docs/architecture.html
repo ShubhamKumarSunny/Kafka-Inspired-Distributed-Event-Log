@@ -1,0 +1,290 @@
+<title>elog Cluster Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; the cluster diagram is the centrepiece, sections follow the life of a record. */
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --ink: #15191f;
+  --ink-2: #4b5260;
+  --line: #d5d9e0;
+  --commit: #1f6fd1;        /* leader / committed data / HW */
+  --commit-soft: #e3edfa;
+  --fence: #b4580f;         /* epochs, fencing */
+  --fence-soft: #f8ecdf;
+  --raft: #2f7d5b;          /* ownership service */
+  --raft-soft: #e2f1ea;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --panel: #1a1e25; --ink: #e8ebf0; --ink-2: #a5adbb; --line: #343b47;
+    --commit: #5c9cf0; --commit-soft: #1c2c43; --fence: #e39350; --fence-soft: #3a2a1b;
+    --raft: #5bbf92; --raft-soft: #183328; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --panel: #1a1e25; --ink: #e8ebf0; --ink-2: #a5adbb; --line: #343b47;
+  --commit: #5c9cf0; --commit-soft: #1c2c43; --fence: #e39350; --fence-soft: #3a2a1b;
+  --raft: #5bbf92; --raft-soft: #183328; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 5vw, 44px); line-height: 1.08; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--ink-2); font-size: 17px; }
+section { display: grid; gap: 16px; }
+.figure { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+.figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.caption { font-size: 13px; color: var(--ink-2); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+
+/* SVG roles */
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.box-raft { fill: var(--raft-soft); stroke: var(--raft); stroke-width: 1.5; }
+.box-lead { fill: var(--commit-soft); stroke: var(--commit); stroke-width: 1.5; }
+.node { fill: var(--panel); stroke: var(--raft); stroke-width: 1.2; }
+.node-lead { fill: var(--raft); stroke: var(--raft); }
+.t { fill: var(--ink); font-family: var(--body); font-size: 13px; }
+.t-b { fill: var(--ink); font-family: var(--display); font-weight: 600; font-size: 15px; }
+.t-s { fill: var(--ink-2); font-family: var(--body); font-size: 11.5px; }
+.t-m { fill: var(--ink-2); font-family: var(--mono); font-size: 11px; }
+.t-inv { fill: var(--panel); font-family: var(--body); font-size: 12.5px; font-weight: 600; }
+.t-commit { fill: var(--commit); font-family: var(--mono); font-size: 11.5px; font-weight: 500; }
+.t-fence { fill: var(--fence); font-family: var(--mono); font-size: 11.5px; font-weight: 500; }
+.cell { fill: var(--commit); stroke: var(--panel); stroke-width: 2; }
+.cell-u { fill: var(--panel); stroke: var(--commit); stroke-width: 1.3; stroke-dasharray: 4 3; }
+.cell-t { fill: var(--panel); font-family: var(--mono); font-size: 12px; text-anchor: middle; }
+.cell-tu { fill: var(--commit); font-family: var(--mono); font-size: 12px; text-anchor: middle; }
+.hw { stroke: var(--commit); stroke-width: 3; }
+.arrow { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.arrow-raft { stroke: var(--raft); stroke-width: 1.5; fill: none; }
+.head { fill: var(--ink-2); }
+.head-raft { fill: var(--raft); }
+
+/* write path */
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: baseline; }
+ol.steps li::before { content: counter(s); font-family: var(--mono); font-size: 13px; color: var(--commit);
+  border: 1.5px solid var(--commit); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; }
+ol.steps li > div { min-width: 0; }
+
+/* fencing trio */
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.mech { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--fence); border-radius: 8px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.mech h3 { margin: 0; font-family: var(--display); font-size: 17px; font-weight: 600; }
+.mech .who { font-family: var(--mono); font-size: 12px; color: var(--fence); }
+.mech p { font-size: 14px; color: var(--ink-2); }
+
+/* recovery bar */
+.timeline { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; }
+.bar { display: flex; height: 30px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--panel); }
+.seg { height: 100%; }
+.seg.d { background: var(--fence); }
+.seg.e { background: var(--raft); min-width: 3px; }
+.seg.c { background: var(--commit); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--ink-2); }
+.legend b { font-family: var(--mono); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* tables */
+.tbl { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+td:first-child { white-space: nowrap; font-weight: 500; }
+ul.g { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 72ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">DS project 28 · C++17 · gRPC · Raft</div>
+    <h1>Kafka-inspired distributed event log</h1>
+    <p class="lede">Brokers keep partitioned, append-only logs. Each partition has one leader and replicated followers, and a commit watermark decides what consumers may read. A 3-node Raft ownership service picks leaders and numbers them with epochs, so a failed leader is replaced without ever having two active owners.</p>
+  </header>
+
+  <section>
+    <h2>The cluster</h2>
+    <div class="figure">
+      <svg viewBox="0 0 980 600" role="img" aria-labelledby="dg-title">
+        <title id="dg-title">Producers write to the partition leader, followers fetch from it, consumers read below the high watermark, and the Raft ownership service assigns leaders and stores group offsets.</title>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-raft" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <!-- ownership service -->
+        <rect class="box-raft" x="250" y="16" width="460" height="164" rx="10"/>
+        <text class="t-b" x="268" y="42">Ownership service · Raft, 3 nodes</text>
+        <rect class="node" x="268" y="58" width="130" height="50" rx="6"/>
+        <text class="t" x="333" y="80" text-anchor="middle">controller-1</text>
+        <text class="t-s" x="333" y="97" text-anchor="middle">follower</text>
+        <rect class="node-lead" x="415" y="58" width="130" height="50" rx="6"/>
+        <text class="t-inv" x="480" y="80" text-anchor="middle">controller-2</text>
+        <text class="t-inv" x="480" y="97" text-anchor="middle" style="font-weight:400">Raft leader</text>
+        <rect class="node" x="562" y="58" width="130" height="50" rx="6"/>
+        <text class="t" x="627" y="80" text-anchor="middle">controller-3</text>
+        <text class="t-s" x="627" y="97" text-anchor="middle">follower</text>
+        <text class="t-s" x="268" y="132">replicated state: brokers + broker epochs · per partition:</text>
+        <text class="t-s" x="268" y="148">leader, <tspan class="t-fence">leader epoch</tspan>, ISR, version · consumer groups,</text>
+        <text class="t-s" x="268" y="164">generations, assignments, <tspan class="t-commit">committed offsets</tspan></text>
+
+        <!-- broker <-> controller -->
+        <path class="arrow-raft" d="M372 248 V184" marker-end="url(#ahr)" marker-start="url(#ahr)"/>
+        <text class="t-m" x="380" y="208">heartbeat every 200 ms</text>
+        <text class="t-m" x="380" y="223">→ lease + partition state</text>
+        <path class="arrow-raft" d="M612 248 V184" marker-end="url(#ahr)"/>
+        <text class="t-m" x="620" y="208">AlterIsr</text>
+        <text class="t-m" x="620" y="223">(epoch, version)</text>
+
+        <!-- brokers -->
+        <rect class="box" x="250" y="252" width="460" height="330" rx="10"/>
+        <text class="t-b" x="268" y="278">Brokers · partition P0, replication factor 3</text>
+        <rect class="box-lead" x="268" y="292" width="424" height="138" rx="8"/>
+        <text class="t" x="284" y="315" style="font-weight:600">broker-1 · leader</text>
+        <text class="t-fence" x="676" y="315" text-anchor="end">epoch 3</text>
+        <g>
+          <rect class="cell" x="300" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="320" y="352">0</text>
+          <rect class="cell" x="340" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="360" y="352">1</text>
+          <rect class="cell" x="380" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="400" y="352">2</text>
+          <rect class="cell" x="420" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="440" y="352">3</text>
+          <rect class="cell" x="460" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="480" y="352">4</text>
+          <rect class="cell" x="500" y="330" width="40" height="34" rx="3"/><text class="cell-t" x="520" y="352">5</text>
+          <rect class="cell-u" x="542" y="331" width="37" height="32" rx="3"/><text class="cell-tu" x="560" y="352">6</text>
+          <rect class="cell-u" x="582" y="331" width="37" height="32" rx="3"/><text class="cell-tu" x="600" y="352">7</text>
+        </g>
+        <line class="hw" x1="540" y1="322" x2="540" y2="373"/>
+        <text class="t-commit" x="540" y="390" text-anchor="middle">HW = 6</text>
+        <text class="t-m" x="620" y="390" text-anchor="end">LEO = 8</text>
+        <text class="t-s" x="300" y="414">0–5 committed: on every in-sync replica, readable</text>
+
+        <rect class="box" x="268" y="476" width="200" height="88" rx="8"/>
+        <text class="t" x="284" y="500" style="font-weight:600">broker-2 · follower</text>
+        <text class="t-m" x="284" y="520">LEO 8 · in ISR</text>
+        <text class="t-m" x="284" y="538">truncates a diverged tail</text>
+        <text class="t-m" x="284" y="554">via the epoch cache</text>
+        <rect class="box" x="492" y="476" width="200" height="88" rx="8"/>
+        <text class="t" x="508" y="500" style="font-weight:600">broker-3 · follower</text>
+        <text class="t-m" x="508" y="520">LEO 6 · in ISR</text>
+        <text class="t-m" x="508" y="538">its LEO holds the HW</text>
+        <text class="t-m" x="508" y="554">at 6 until it fetches</text>
+        <path class="arrow" d="M360 474 V434" marker-end="url(#ah)"/>
+        <text class="t-m" x="368" y="458">ReplicaFetch(offset, epoch)</text>
+        <path class="arrow" d="M592 474 V434" marker-end="url(#ah)"/>
+
+        <!-- producer -->
+        <rect class="box" x="16" y="300" width="180" height="96" rx="8"/>
+        <text class="t-b" x="32" y="326">Producer</text>
+        <text class="t-m" x="32" y="348">partition = hash(key) mod P</text>
+        <text class="t-m" x="32" y="366">batches, acks=all</text>
+        <text class="t-m" x="32" y="384">1 in flight per partition</text>
+        <path class="arrow" d="M198 347 H266" marker-end="url(#ah)"/>
+        <text class="t-m" x="232" y="338" text-anchor="middle">Produce</text>
+
+        <!-- consumers -->
+        <rect class="box" x="780" y="292" width="184" height="118" rx="8"/>
+        <text class="t-b" x="796" y="318">Consumer group</text>
+        <text class="t-m" x="796" y="340">generation 4</text>
+        <text class="t-m" x="796" y="358">c1 → P0, P2</text>
+        <text class="t-m" x="796" y="376">c2 → P1</text>
+        <text class="t-m" x="796" y="396">commit after processing</text>
+        <path class="arrow" d="M694 347 H778" marker-end="url(#ah)"/>
+        <text class="t-m" x="736" y="338" text-anchor="middle">Fetch &lt; HW</text>
+        <path class="arrow-raft" d="M872 290 V100 H714" marker-end="url(#ahr)"/>
+        <text class="t-m" x="864" y="196" text-anchor="end">JoinGroup</text>
+        <text class="t-m" x="864" y="211" text-anchor="end">Heartbeat</text>
+        <text class="t-m" x="864" y="226" text-anchor="end">CommitOffsets</text>
+      </svg>
+    </div>
+    <p class="caption">Solid cells are below the high watermark (HW) and readable. Dashed cells are on the leader but not yet on every in-sync replica. Green lines are traffic to the ownership service.</p>
+  </section>
+
+  <section>
+    <h2>Life of a record</h2>
+    <ol class="steps">
+      <li><div>The producer hashes the key to pick a partition, then sends the batch to that partition's leader with the leader epoch it knows. Records with the same key always land in the same partition, so they stay in order.</div></li>
+      <li><div>The leader checks the epoch and its lease, then appends to the active segment: <span class="mono">length · CRC-32 · offset · epoch · timestamp · key · value</span>. A sparse index entry every 4 KiB makes reads by offset fast.</div></li>
+      <li><div>Followers pull with <span class="mono">ReplicaFetch</span>, which long-polls on the leader. The leader learns each follower's log end offset from its next fetch.</div></li>
+      <li><div>The HW becomes the minimum log end offset over the in-sync replicas. Once the HW passes the batch, the <span class="mono">acks=all</span> producer gets its offsets.</div></li>
+      <li><div>Consumers fetch only below the HW, process the records, and commit the next offset through Raft. The commit carries the group generation, so a stale member's commit is rejected.</div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Never two active owners</h2>
+    <div class="trio">
+      <div class="mech">
+        <span class="who">leader epoch</span>
+        <h3>Every request carries an epoch</h3>
+        <p>Each leader change bumps the partition's epoch in the Raft log. Produce, Fetch and ReplicaFetch all carry the sender's epoch, and anything older gets <span class="mono">FENCED_LEADER_EPOCH</span>. A deposed leader cannot advance its HW, so it can never acknowledge a write.</p>
+      </div>
+      <div class="mech">
+        <span class="who">broker lease</span>
+        <h3>A leader expires before it is replaced</h3>
+        <p>A broker leads only while its last heartbeat was sent less than 2 s ago. The controller waits 2 s from when it received that heartbeat, so a frozen leader has already stopped serving when the new one is elected.</p>
+      </div>
+      <div class="mech">
+        <span class="who">broker epoch</span>
+        <h3>A woken zombie must re-register</h3>
+        <p>A broker that was declared dead gets <span class="mono">STALE_BROKER_EPOCH</span> on its next heartbeat. It re-registers as a new incarnation and comes back as a follower, cutting off any tail it never committed.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Leader failover, measured</h2>
+    <div class="timeline">
+      <div class="bar" role="img" aria-label="Recovery: detection 1950 ms, election 10 ms, catch-up 70 ms, total 2030 ms">
+        <div class="seg d" style="flex: 1950"></div>
+        <div class="seg e" style="flex: 10"></div>
+        <div class="seg c" style="flex: 70"></div>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--fence)"></i>detection (broker session timeout) <b>1950 ms</b></span>
+        <span><i class="sw" style="background:var(--raft)"></i>election (Raft commit, new leader learns) <b>10 ms</b></span>
+        <span><i class="sw" style="background:var(--commit)"></i>catch-up to first committed write <b>70 ms</b></span>
+        <span>total <b>2.03 s</b>, 0 acknowledged records lost</span>
+      </div>
+    </div>
+    <p class="caption">One run of the leader-failure demo: SIGKILL of the leader of a 3-way replicated partition under a 5,000 records/s produce load, all processes on one machine. Detection is the configured session timeout, so it scales directly with that setting.</p>
+  </section>
+
+  <section>
+    <h2>Failures and what happens</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Failure</th><th>Detected by</th><th>Reaction</th></tr></thead>
+        <tbody>
+          <tr><td>Partition leader crashes</td><td>broker session expires (2 s)</td><td>New leader from the ISR with epoch + 1. Clients refresh metadata and retry.</td></tr>
+          <tr><td>Leader freezes (GC, SIGSTOP)</td><td>same, plus its own lease</td><td>Stops serving when its lease ends. On waking it is fenced, re-registers and follows.</td></tr>
+          <tr><td>Follower crashes</td><td>session or replica lag</td><td>Removed from the ISR; the HW keeps moving while at least min.insync replicas remain.</td></tr>
+          <tr><td>Every in-sync replica down</td><td>—</td><td>Partition offline until one returns. No out-of-sync replica is ever elected.</td></tr>
+          <tr><td>Controller node crashes</td><td>Raft election timeout</td><td>Survivors elect a leader in about 0.4 s; broker leases outlast the election.</td></tr>
+          <tr><td>Consumer crashes</td><td>group session (6 s)</td><td>Rebalance; its partitions resume from the committed offsets.</td></tr>
+          <tr><td>Torn write on disk</td><td>CRC scan at startup</td><td>Log truncated at the first bad record, then refilled from replicas.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Guarantees</h2>
+    <ul class="g">
+      <li><strong>At-least-once delivery.</strong> Offsets are committed after processing, so a crash causes re-delivery, never loss.</li>
+      <li><strong>Total order within a partition</strong>, and therefore per key. No order across partitions.</li>
+      <li><strong>An acknowledged record survives</strong> while one in-sync replica holding it survives. It is on at least min.insync.replicas brokers before the producer hears back.</li>
+      <li><strong>One owner per partition:</strong> one leader broker at a time, and one consumer per group generation.</li>
+      <li><strong>The ownership service tolerates one failed node out of three.</strong></li>
+    </ul>
+  </section>
+</div>

@@ -1,0 +1,5 @@
+build/
+run/
+.DS_Store
+# large per-run logs; summaries and plots are kept
+results/**/*.csv

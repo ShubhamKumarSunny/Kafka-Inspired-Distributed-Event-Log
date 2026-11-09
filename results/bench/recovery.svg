@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="820" height="500" fill="#fcfcfb"/>
+<text x="43" y="56" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600"><tspan x="43" dy="0">Leader-failover recovery time</tspan></text>
+<text x="43" y="74" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="43" dy="0">median of 3 trials · SIGKILL the leader at 5000 rec/s</tspan></text>
+<line x1="95" y1="420" x2="785" y2="420" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="424" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">0</tspan></text>
+<line x1="95" y1="296.574" x2="785" y2="296.574" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="300.574" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">2000</tspan></text>
+<line x1="95" y1="173.147" x2="785" y2="173.147" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="177.147" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">4000</tspan></text>
+<line x1="95" y1="420" x2="785" y2="420" stroke="#e4e3df" stroke-width="1"/>
+<text x="440" y="458" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="440" dy="0">broker session timeout (ms)</tspan></text>
+<text x="43" y="255" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal" transform="rotate(-90 43 255)"><tspan x="43" dy="0">ms from leader kill</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M146.75,420 V362.668 Q146.75,362.668 146.75,362.668 H273.25 Q273.25,362.668 273.25,362.668 V420 Z"/>
+<path fill="#eb6834" stroke="#fcfcfb" stroke-width="2" d="M146.75,362.668 V351.684 Q146.75,351.684 146.75,351.684 H273.25 Q273.25,351.684 273.25,351.684 V362.668 Z"/>
+<path fill="#1baf7a" stroke="#fcfcfb" stroke-width="2" d="M146.75,351.684 V351.684 Q146.75,350.758 147.676,350.758 H272.324 Q273.25,350.758 273.25,351.684 V351.684 Z"/>
+<text x="210" y="343.758" font-size="12" fill="#0b0b0b" text-anchor="middle" font-weight="600"><tspan x="210" dy="0">1.12 s</tspan></text>
+<text x="210" y="437" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="210" dy="0">1000</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M376.75,420 V303.239 Q376.75,303.239 376.75,303.239 H503.25 Q503.25,303.239 503.25,303.239 V420 Z"/>
+<path fill="#eb6834" stroke="#fcfcfb" stroke-width="2" d="M376.75,303.239 V298.919 Q376.75,298.919 376.75,298.919 H503.25 Q503.25,298.919 503.25,298.919 V303.239 Z"/>
+<path fill="#1baf7a" stroke="#fcfcfb" stroke-width="2" d="M376.75,298.919 V298.919 Q376.75,296.821 378.848,296.821 H501.152 Q503.25,296.821 503.25,298.919 V298.919 Z"/>
+<text x="440" y="289.821" font-size="12" fill="#0b0b0b" text-anchor="middle" font-weight="600"><tspan x="440" dy="0">2.03 s</tspan></text>
+<text x="440" y="437" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="440" dy="0">2000</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M606.75,420 V176.048 Q606.75,176.048 606.75,176.048 H733.25 Q733.25,176.048 733.25,176.048 V420 Z"/>
+<path fill="#eb6834" stroke="#fcfcfb" stroke-width="2" d="M606.75,176.048 V174.752 Q606.75,174.752 606.75,174.752 H733.25 Q733.25,174.752 733.25,174.752 V176.048 Z"/>
+<path fill="#1baf7a" stroke="#fcfcfb" stroke-width="2" d="M606.75,174.752 V174 Q606.75,170 610.75,170 H729.25 Q733.25,170 733.25,174 V174.752 Z"/>
+<text x="670" y="163" font-size="12" fill="#0b0b0b" text-anchor="middle" font-weight="600"><tspan x="670" dy="0">4.05 s</tspan></text>
+<text x="670" y="437" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="670" dy="0">4000</tspan></text>
+<rect x="43" y="88" width="12" height="12" rx="3" fill="#2a78d6"/>
+<text x="61" y="98" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="61" dy="0">detection (session timeout)</tspan></text>
+<rect x="272" y="88" width="12" height="12" rx="3" fill="#eb6834"/>
+<text x="290" y="98" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="290" dy="0">election (Raft + broker learns)</tspan></text>
+<rect x="529" y="88" width="12" height="12" rx="3" fill="#1baf7a"/>
+<text x="547" y="98" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="547" dy="0">catch-up (first committed write)</tspan></text>
+</svg>

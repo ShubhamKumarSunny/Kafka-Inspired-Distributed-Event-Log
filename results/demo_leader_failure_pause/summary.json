@@ -1,0 +1,49 @@
+{
+  "mode": "pause",
+  "victim": 1,
+  "old_epoch": 0,
+  "producer": {
+    "tool": "producer",
+    "id": "p1",
+    "topic": "orders",
+    "sent": 75001,
+    "acked": 75001,
+    "failed": 0,
+    "seconds": 15.004,
+    "records_per_sec": 4998.7,
+    "mb_per_sec": 0.5,
+    "record_bytes": 100,
+    "acks": -1,
+    "batch": 500,
+    "latency_p50_ms": 2,
+    "latency_p99_ms": 2185,
+    "latency_max_ms": 2558,
+    "retries": 7
+  },
+  "check": {
+    "acknowledged": 75001,
+    "producer_failures": 0,
+    "log_records": 75006,
+    "acked_missing_from_log": 0,
+    "acked_at_wrong_offset": 0,
+    "log_duplicates": 5,
+    "key_order_violations": 0,
+    "consumed_records": 75006,
+    "consumed_unique": 75006,
+    "redelivered": 0,
+    "acked_never_consumed": 0,
+    "offset_gaps": 0,
+    "generations": 1,
+    "ownership_conflicts": 0,
+    "ok": true
+  },
+  "recovery": {
+    "failure_ts": 1794210326681,
+    "detection_ms": 1878,
+    "election_ms": 76,
+    "new_leader": 2,
+    "new_epoch": 1,
+    "catchup_ms": 603,
+    "total_ms": 2557
+  }
+}

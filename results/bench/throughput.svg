@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" viewBox="0 0 1100 760" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1100" height="760" fill="#fcfcfb"/>
+<text x="43" y="36" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600"><tspan x="43" dy="0">Throughput vs partition count</tspan></text>
+<text x="43" y="54" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="43" dy="0">RF=3 · acks=all · batch 500</tspan></text>
+<line x1="95" y1="315" x2="525" y2="315" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="319" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">0k</tspan></text>
+<line x1="95" y1="258.344" x2="525" y2="258.344" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="262.344" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">200k</tspan></text>
+<line x1="95" y1="201.687" x2="525" y2="201.687" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="205.687" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">400k</tspan></text>
+<line x1="95" y1="145.031" x2="525" y2="145.031" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="149.031" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">600k</tspan></text>
+<line x1="95" y1="88.375" x2="525" y2="88.375" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="92.375" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">800k</tspan></text>
+<line x1="95" y1="315" x2="525" y2="315" stroke="#e4e3df" stroke-width="1"/>
+<text x="310" y="353" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="310" dy="0">partitions</tspan></text>
+<text x="43" y="192.5" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal" transform="rotate(-90 43 192.5)"><tspan x="43" dy="0">records / s</tspan></text>
+<text x="112.917" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="112.917" dy="0">1</tspan></text>
+<text x="148.75" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="148.75" dy="0">2</tspan></text>
+<text x="184.583" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="184.583" dy="0">3</tspan></text>
+<text x="292.083" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="292.083" dy="0">6</tspan></text>
+<text x="507.083" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="507.083" dy="0">12</tspan></text>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="112.917,178.807 148.75,134.278 184.583,125.197 292.083,134.278 507.083,110.833 "/>
+<circle cx="112.917" cy="178.807" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="112.917" y="167.807" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="112.917" dy="0">481k</tspan></text>
+<circle cx="148.75" cy="134.278" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="148.75" y="123.278" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="148.75" dy="0">638k</tspan></text>
+<circle cx="184.583" cy="125.197" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="184.583" y="114.197" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="184.583" dy="0">670k</tspan></text>
+<circle cx="292.083" cy="134.278" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="292.083" y="123.278" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="292.083" dy="0">638k</tspan></text>
+<circle cx="507.083" cy="110.833" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="507.083" y="99.8333" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="507.083" dy="0">721k</tspan></text>
+<text x="588" y="36" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600"><tspan x="588" dy="0">Replication factor, acks and fsync</tspan></text>
+<text x="588" y="54" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="588" dy="0">6 partitions · batch 500</tspan></text>
+<line x1="640" y1="315" x2="1070" y2="315" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="319" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">0k</tspan></text>
+<line x1="640" y1="257.068" x2="1070" y2="257.068" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="261.068" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">500k</tspan></text>
+<line x1="640" y1="199.135" x2="1070" y2="199.135" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="203.135" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">1.00M</tspan></text>
+<line x1="640" y1="141.203" x2="1070" y2="141.203" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="145.203" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">1.50M</tspan></text>
+<line x1="640" y1="83.2708" x2="1070" y2="83.2708" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="87.2708" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">2.00M</tspan></text>
+<line x1="640" y1="315" x2="1070" y2="315" stroke="#e4e3df" stroke-width="1"/>
+<text x="588" y="192.5" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal" transform="rotate(-90 588 192.5)"><tspan x="588" dy="0">records / s</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M657.2,315 V114.833 Q657.2,110.833 661.2,110.833 H704.8 Q708.8,110.833 708.8,114.833 V315 Z"/>
+<text x="683" y="104.833" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="683" dy="0">1.76M</tspan></text>
+<text x="683" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="683" dy="0">RF=1 all</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M743.2,315 V195.081 Q743.2,191.081 747.2,191.081 H790.8 Q794.8,191.081 794.8,195.081 V315 Z"/>
+<text x="769" y="185.081" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="769" dy="0">1.07M</tspan></text>
+<text x="769" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="769" dy="0">RF=2 all</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M829.2,315 V219.758 Q829.2,215.758 833.2,215.758 H876.8 Q880.8,215.758 880.8,219.758 V315 Z"/>
+<text x="855" y="209.758" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="855" dy="0">857k</tspan></text>
+<text x="855" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="855" dy="0">RF=3 all</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M915.2,315 V223.442 Q915.2,219.442 919.2,219.442 H962.8 Q966.8,219.442 966.8,223.442 V315 Z"/>
+<text x="941" y="213.442" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="941" dy="0">825k</tspan></text>
+<text x="941" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="941" dy="0">RF=3</tspan><tspan x="941" dy="13.65">acks=1</tspan></text>
+<path fill="#2a78d6" stroke="#fcfcfb" stroke-width="2" d="M1001.2,315 V207.054 Q1001.2,203.054 1005.2,203.054 H1048.8 Q1052.8,203.054 1052.8,207.054 V315 Z"/>
+<text x="1027" y="197.054" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="1027" dy="0">966k</tspan></text>
+<text x="1027" y="332" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="1027" dy="0">RF=3 all</tspan><tspan x="1027" dy="13.65">fsync each</tspan></text>
+<text x="43" y="406" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600"><tspan x="43" dy="0">Throughput vs producer batch size</tspan></text>
+<text x="43" y="424" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="43" dy="0">6 partitions · RF=3 · acks=all</tspan></text>
+<line x1="95" y1="685" x2="525" y2="685" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="689" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">0k</tspan></text>
+<line x1="95" y1="626.174" x2="525" y2="626.174" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="630.174" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">250k</tspan></text>
+<line x1="95" y1="567.349" x2="525" y2="567.349" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="571.349" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">500k</tspan></text>
+<line x1="95" y1="508.523" x2="525" y2="508.523" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="512.523" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">750k</tspan></text>
+<line x1="95" y1="449.698" x2="525" y2="449.698" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="87" y="453.698" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="87" dy="0">1.00M</tspan></text>
+<line x1="95" y1="685" x2="525" y2="685" stroke="#e4e3df" stroke-width="1"/>
+<text x="310" y="723" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="310" dy="0">records per batch (log scale)</tspan></text>
+<text x="43" y="562.5" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal" transform="rotate(-90 43 562.5)"><tspan x="43" dy="0">records / s</tspan></text>
+<text x="118.663" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="118.663" dy="0">1</tspan></text>
+<text x="234.589" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="234.589" dy="0">10</tspan></text>
+<text x="350.514" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="350.514" dy="0">100</tspan></text>
+<text x="431.543" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="431.543" dy="0">500</tspan></text>
+<text x="501.337" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="501.337" dy="0">2000</tspan></text>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="118.663,683.921 234.589,675.796 350.514,628.875 431.543,543.677 501.337,480.833 "/>
+<circle cx="118.663" cy="683.921" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="118.663" y="672.921" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="118.663" dy="0">4.6k</tspan></text>
+<circle cx="234.589" cy="675.796" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="234.589" y="664.796" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="234.589" dy="0">39k</tspan></text>
+<circle cx="350.514" cy="628.875" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="350.514" y="617.875" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="350.514" dy="0">239k</tspan></text>
+<circle cx="431.543" cy="543.677" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="431.543" y="532.677" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="431.543" dy="0">601k</tspan></text>
+<circle cx="501.337" cy="480.833" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="501.337" y="469.833" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="501.337" dy="0">868k</tspan></text>
+<text x="588" y="406" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="600"><tspan x="588" dy="0">Bandwidth vs record size</tspan></text>
+<text x="588" y="424" font-size="11" fill="#52514e" text-anchor="start" font-weight="normal"><tspan x="588" dy="0">6 partitions · RF=3 · acks=all</tspan></text>
+<line x1="640" y1="685" x2="1070" y2="685" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="689" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">0</tspan></text>
+<line x1="640" y1="628.741" x2="1070" y2="628.741" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="632.741" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">50</tspan></text>
+<line x1="640" y1="572.481" x2="1070" y2="572.481" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="576.481" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">100</tspan></text>
+<line x1="640" y1="516.222" x2="1070" y2="516.222" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="520.222" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">150</tspan></text>
+<line x1="640" y1="459.963" x2="1070" y2="459.963" stroke="#e4e3df" stroke-width="0.8"/>
+<text x="632" y="463.963" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="normal"><tspan x="632" dy="0">200</tspan></text>
+<line x1="640" y1="685" x2="1070" y2="685" stroke="#e4e3df" stroke-width="1"/>
+<text x="855" y="723" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="855" dy="0">value size</tspan></text>
+<text x="588" y="562.5" font-size="11" fill="#52514e" text-anchor="middle" font-weight="normal" transform="rotate(-90 588 562.5)"><tspan x="588" dy="0">MB / s</tspan></text>
+<text x="683.722" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="683.722" dy="0">100 B</tspan></text>
+<text x="855" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="855" dy="0">1000 B</tspan></text>
+<text x="1026.28" y="702" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="1026.28" dy="0">10000 B</tspan></text>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="683.722,606.862 855,503.519 1026.28,533.153 "/>
+<circle cx="683.722" cy="606.862" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="683.722" y="582.212" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="683.722" dy="0">69 MB/s</tspan><tspan x="683.722" dy="13.65">694k rec/s</tspan></text>
+<circle cx="855" cy="503.519" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="855" y="478.869" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="855" dy="0">161 MB/s</tspan><tspan x="855" dy="13.65">161k rec/s</tspan></text>
+<circle cx="1026.28" cy="533.153" r="4.5" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<text x="1026.28" y="508.503" font-size="10.5" fill="#52514e" text-anchor="middle" font-weight="normal"><tspan x="1026.28" dy="0">135 MB/s</tspan><tspan x="1026.28" dy="13.65">13k rec/s</tspan></text>
+</svg>

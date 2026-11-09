@@ -1,0 +1,458 @@
+// Wire protocol for the Kafka-inspired distributed event log.
+//
+// Three services:
+//   Broker     - producers, consumers and follower replicas talk to brokers.
+//   Controller - the ownership service (3 Raft nodes): broker liveness,
+//                partition leaders + epochs, ISR, consumer groups, offsets.
+//   Raft       - controller node <-> controller node consensus traffic.
+syntax = "proto3";
+package elog.pb;
+
+enum Code {
+  OK = 0;
+  NOT_LEADER = 1;                  // broker is not the leader of this partition
+  NOT_CONTROLLER = 2;              // controller node is not the Raft leader (see leader_hint)
+  FENCED_LEADER_EPOCH = 3;         // request carries an epoch older than the broker's
+  UNKNOWN_LEADER_EPOCH = 4;        // request carries an epoch newer than the broker's
+  UNKNOWN_TOPIC_OR_PARTITION = 5;
+  OFFSET_OUT_OF_RANGE = 6;
+  NOT_ENOUGH_REPLICAS = 7;         // ISR smaller than min.insync.replicas
+  REQUEST_TIMED_OUT = 8;
+  TOPIC_ALREADY_EXISTS = 9;
+  INVALID_REQUEST = 10;
+  UNKNOWN_MEMBER_ID = 11;
+  ILLEGAL_GENERATION = 12;
+  REBALANCE_IN_PROGRESS = 13;
+  STALE_BROKER_EPOCH = 14;         // broker must re-register
+  INVALID_PARTITION_VERSION = 15;  // AlterIsr based on a stale partition state
+  LEADER_NOT_AVAILABLE = 16;
+  NOT_ENOUGH_BROKERS = 17;
+  BROKER_FENCED = 18;              // broker lost its controller lease
+}
+
+// ---------------------------------------------------------------- shared
+
+message BrokerInfo {
+  int32 id = 1;
+  string address = 2;
+  int64 broker_epoch = 3;  // Raft index of the registration; changes on every restart
+  bool alive = 4;
+}
+
+message PartitionState {
+  string topic = 1;
+  int32 partition = 2;
+  repeated int32 replicas = 3;
+  int32 leader = 4;        // -1 = offline (no in-sync replica alive)
+  int32 leader_epoch = 5;  // bumps on every leader change
+  repeated int32 isr = 6;
+  int32 version = 7;       // bumps on every change (leader or ISR)
+  int32 min_isr = 8;
+}
+
+message TopicInfo {
+  string name = 1;
+  int32 min_isr = 2;
+  repeated PartitionState partitions = 3;
+}
+
+message TopicPartition {
+  string topic = 1;
+  int32 partition = 2;
+}
+
+message OffsetEntry {
+  string topic = 1;
+  int32 partition = 2;
+  int64 offset = 3;  // next offset to consume; -1 = none committed
+}
+
+// ---------------------------------------------------------------- broker
+
+message Record {
+  bytes key = 1;  // empty = no key (round-robin partitioning)
+  bytes value = 2;
+  int64 timestamp_ms = 3;
+}
+
+message ProduceRequest {
+  string topic = 1;
+  int32 partition = 2;
+  int32 leader_epoch = 3;  // client's view; -1 = do not check
+  int32 acks = 4;          // 1 = leader only, -1 = all in-sync replicas
+  int32 timeout_ms = 5;
+  repeated Record records = 6;
+}
+
+message ProduceResponse {
+  Code code = 1;
+  int64 base_offset = 2;
+  int64 high_watermark = 3;
+  int32 leader_epoch = 4;
+  string message = 5;
+}
+
+// Records are returned in the on-disk encoding (src/storage/record.h) so the
+// broker never decodes them; clients and followers decode/validate them.
+message FetchRequest {
+  string topic = 1;
+  int32 partition = 2;
+  int32 leader_epoch = 3;  // -1 = do not check
+  int64 offset = 4;
+  int32 max_bytes = 5;
+  int32 max_wait_ms = 6;
+}
+
+message FetchResponse {
+  Code code = 1;
+  bytes records = 2;
+  int64 high_watermark = 3;
+  int64 log_start_offset = 4;
+  int64 log_end_offset = 5;
+  int32 leader_epoch = 6;
+}
+
+message ReplicaFetchRequest {
+  string topic = 1;
+  int32 partition = 2;
+  int32 replica_id = 3;
+  int32 leader_epoch = 4;
+  int64 fetch_offset = 5;        // follower's log end offset
+  int32 last_fetched_epoch = 6;  // epoch of the follower's last record (-1 if empty)
+  int64 known_hw = 7;
+  int32 max_bytes = 8;
+  int32 max_wait_ms = 9;
+}
+
+message ReplicaFetchResponse {
+  Code code = 1;
+  bytes records = 2;
+  int64 high_watermark = 3;
+  int64 log_end_offset = 4;
+  int32 leader_epoch = 5;
+  // Set when the follower's log diverges from the leader's: the follower
+  // truncates to min(diverging_end_offset, its own end offset for diverging_epoch).
+  bool diverging = 6;
+  int32 diverging_epoch = 7;
+  int64 diverging_end_offset = 8;
+}
+
+message ListOffsetsRequest {
+  string topic = 1;
+  int32 partition = 2;
+}
+
+message ListOffsetsResponse {
+  Code code = 1;
+  int64 log_start_offset = 2;
+  int64 high_watermark = 3;
+  int64 log_end_offset = 4;
+  int32 leader_epoch = 5;
+}
+
+message DescribeLogRequest {}
+
+message PartitionLogInfo {
+  string topic = 1;
+  int32 partition = 2;
+  string role = 3;
+  int32 leader = 4;
+  int32 leader_epoch = 5;
+  repeated int32 isr = 6;
+  int64 log_start_offset = 7;
+  int64 log_end_offset = 8;
+  int64 high_watermark = 9;
+  string epoch_cache = 10;
+  int32 version = 11;
+}
+
+message DescribeLogResponse {
+  int32 broker_id = 1;
+  bool fenced = 2;
+  int64 broker_epoch = 3;
+  repeated PartitionLogInfo partitions = 4;
+}
+
+service Broker {
+  rpc Produce(ProduceRequest) returns (ProduceResponse);
+  rpc Fetch(FetchRequest) returns (FetchResponse);
+  rpc ReplicaFetch(ReplicaFetchRequest) returns (ReplicaFetchResponse);
+  rpc ListOffsets(ListOffsetsRequest) returns (ListOffsetsResponse);
+  rpc DescribeLog(DescribeLogRequest) returns (DescribeLogResponse);
+}
+
+// ---------------------------------------------------------------- controller
+
+message RegisterBrokerRequest {
+  int32 broker_id = 1;
+  string address = 2;
+}
+
+message RegisterBrokerResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  int64 broker_epoch = 3;
+}
+
+message BrokerHeartbeatRequest {
+  int32 broker_id = 1;
+  int64 broker_epoch = 2;
+}
+
+message BrokerHeartbeatResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  repeated PartitionState partitions = 3;  // partitions this broker replicates
+  repeated BrokerInfo brokers = 4;
+}
+
+message AlterIsrRequest {
+  int32 broker_id = 1;
+  int64 broker_epoch = 2;
+  string topic = 3;
+  int32 partition = 4;
+  int32 leader_epoch = 5;
+  int32 version = 6;
+  repeated int32 new_isr = 7;
+}
+
+message AlterIsrResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  PartitionState state = 3;
+}
+
+message CreateTopicRequest {
+  string name = 1;
+  int32 partitions = 2;
+  int32 replication_factor = 3;
+  int32 min_isr = 4;
+}
+
+message CreateTopicResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  string message = 3;
+  TopicInfo topic = 4;
+}
+
+message MetadataRequest {
+  repeated string topics = 1;  // empty = all
+}
+
+message MetadataResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  repeated BrokerInfo brokers = 3;
+  repeated TopicInfo topics = 4;
+}
+
+message JoinGroupRequest {
+  string group = 1;
+  string member_id = 2;  // empty on first join
+  string client_id = 3;
+  repeated string topics = 4;
+  int32 session_timeout_ms = 5;
+}
+
+message JoinGroupResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  string member_id = 3;
+  int32 generation = 4;
+  bool stable = 5;  // false = rebalance still waiting for other members
+  repeated TopicPartition assignment = 6;
+}
+
+message GroupHeartbeatRequest {
+  string group = 1;
+  string member_id = 2;
+  int32 generation = 3;
+}
+
+message GroupHeartbeatResponse {
+  Code code = 1;
+  string leader_hint = 2;
+}
+
+message LeaveGroupRequest {
+  string group = 1;
+  string member_id = 2;
+}
+
+message LeaveGroupResponse {
+  Code code = 1;
+  string leader_hint = 2;
+}
+
+message CommitOffsetsRequest {
+  string group = 1;
+  string member_id = 2;
+  int32 generation = 3;
+  repeated OffsetEntry offsets = 4;
+}
+
+message CommitOffsetsResponse {
+  Code code = 1;
+  string leader_hint = 2;
+}
+
+message FetchOffsetsRequest {
+  string group = 1;
+  repeated TopicPartition partitions = 2;
+}
+
+message FetchOffsetsResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  repeated OffsetEntry offsets = 3;
+}
+
+message DescribeGroupRequest {
+  string group = 1;
+}
+
+message GroupMember {
+  string member_id = 1;
+  string client_id = 2;
+  repeated string topics = 3;
+  bool rejoined = 4;
+  repeated TopicPartition assignment = 5;
+}
+
+message DescribeGroupResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  string group = 3;
+  string state = 4;
+  int32 generation = 5;
+  repeated GroupMember members = 6;
+  repeated OffsetEntry offsets = 7;
+}
+
+message ListGroupsRequest {}
+
+message ListGroupsResponse {
+  Code code = 1;
+  string leader_hint = 2;
+  repeated string groups = 3;
+}
+
+message StatusRequest {}
+
+message StatusResponse {
+  int32 node_id = 1;
+  string role = 2;
+  int64 term = 3;
+  int32 leader_id = 4;
+  string leader_address = 5;
+  int64 commit_index = 6;
+  int64 last_applied = 7;
+  int64 last_log_index = 8;
+}
+
+service Controller {
+  rpc RegisterBroker(RegisterBrokerRequest) returns (RegisterBrokerResponse);
+  rpc BrokerHeartbeat(BrokerHeartbeatRequest) returns (BrokerHeartbeatResponse);
+  rpc AlterIsr(AlterIsrRequest) returns (AlterIsrResponse);
+  rpc CreateTopic(CreateTopicRequest) returns (CreateTopicResponse);
+  rpc GetMetadata(MetadataRequest) returns (MetadataResponse);
+  rpc JoinGroup(JoinGroupRequest) returns (JoinGroupResponse);
+  rpc GroupHeartbeat(GroupHeartbeatRequest) returns (GroupHeartbeatResponse);
+  rpc LeaveGroup(LeaveGroupRequest) returns (LeaveGroupResponse);
+  rpc CommitOffsets(CommitOffsetsRequest) returns (CommitOffsetsResponse);
+  rpc FetchOffsets(FetchOffsetsRequest) returns (FetchOffsetsResponse);
+  rpc DescribeGroup(DescribeGroupRequest) returns (DescribeGroupResponse);
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc Status(StatusRequest) returns (StatusResponse);
+}
+
+// ---------------------------------------------------------------- raft
+
+message LogEntry {
+  int64 term = 1;
+  bytes data = 2;  // serialized Command; empty = no-op
+}
+
+message VoteRequest {
+  int64 term = 1;
+  int32 candidate_id = 2;
+  int64 last_log_index = 3;
+  int64 last_log_term = 4;
+}
+
+message VoteResponse {
+  int64 term = 1;
+  bool granted = 2;
+}
+
+message AppendRequest {
+  int64 term = 1;
+  int32 leader_id = 2;
+  int64 prev_log_index = 3;
+  int64 prev_log_term = 4;
+  repeated LogEntry entries = 5;
+  int64 leader_commit = 6;
+}
+
+message AppendResponse {
+  int64 term = 1;
+  bool success = 2;
+  int64 match_index = 3;
+  int64 conflict_index = 4;  // on failure: where the leader should retry from
+}
+
+service Raft {
+  rpc RequestVote(VoteRequest) returns (VoteResponse);
+  rpc AppendEntries(AppendRequest) returns (AppendResponse);
+}
+
+// ------------------------------------------- replicated controller commands
+
+message CmdRegisterBroker {
+  int32 broker_id = 1;
+  string address = 2;
+}
+
+message CmdBrokerDown {
+  int32 broker_id = 1;
+  int64 broker_epoch = 2;
+  string reason = 3;
+}
+
+message CmdRemoveMembers {
+  string group = 1;
+  repeated string member_ids = 2;
+  string reason = 3;
+}
+
+// Moves leadership back to the partition's preferred (first-listed) replica
+// once it is alive and in sync, so leaders stay spread over the brokers after
+// failures and restarts. Ignored if the partition changed since the decision.
+message CmdElectPreferred {
+  string topic = 1;
+  int32 partition = 2;
+  int32 version = 3;
+}
+
+message Command {
+  oneof cmd {
+    CmdRegisterBroker register_broker = 1;
+    CmdBrokerDown broker_down = 2;
+    CreateTopicRequest create_topic = 3;
+    AlterIsrRequest alter_isr = 4;
+    JoinGroupRequest join_group = 5;
+    CmdRemoveMembers remove_members = 6;
+    CommitOffsetsRequest commit_offsets = 7;
+    CmdElectPreferred elect_preferred = 8;
+  }
+}
+
+message CommandResult {
+  Code code = 1;
+  string message = 2;
+  int64 broker_epoch = 3;
+  PartitionState partition = 4;
+  JoinGroupResponse join = 5;
+  TopicInfo topic = 6;
+}

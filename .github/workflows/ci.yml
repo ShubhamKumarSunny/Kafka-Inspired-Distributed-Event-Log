@@ -1,0 +1,45 @@
+# Linux build with Ubuntu's packaged gRPC, the GoogleTest suite, and two
+# fault-injection demos (each ends with the correctness checker).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config \
+            libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Unit and integration tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Demo - leader failure
+        run: ./build/elog-demo leader-failure --mode=kill
+
+      - name: Demo - full cluster restart
+        run: ./build/elog-demo cluster-restart
+
+      - name: Upload demo summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-results
+          path: |
+            results/demo_*/summary.json
+            run/*/logs/
+          if-no-files-found: ignore
