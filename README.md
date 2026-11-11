@@ -1,6 +1,6 @@
 # elog — a Kafka-style distributed event log in C++
 
-[![CI](https://github.com/ShubhamKumarSunny/distributed-event-log/actions/workflows/ci.yml/badge.svg)](https://github.com/ShubhamKumarSunny/distributed-event-log/actions/workflows/ci.yml)
+[![CI](https://github.com/ShubhamKumarSunny/Kafka-Inspired-Distributed-Event-Log/actions/workflows/ci.yml/badge.svg)](https://github.com/ShubhamKumarSunny/Kafka-Inspired-Distributed-Event-Log/actions/workflows/ci.yml)
 
 A replicated, partitioned, append-only event log written from scratch in **C++17 and gRPC**. It has brokers,
 a **Raft** ownership service (my own implementation, with Pre-Vote and snapshots), producers with
