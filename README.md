@@ -3,11 +3,13 @@
 [![CI](https://github.com/ShubhamKumarSunny/Kafka-Inspired-Distributed-Event-Log/actions/workflows/ci.yml/badge.svg)](https://github.com/ShubhamKumarSunny/Kafka-Inspired-Distributed-Event-Log/actions/workflows/ci.yml)
 
 A replicated, partitioned, append-only event log written from scratch in **C++17 and gRPC**. It has brokers,
-a **Raft** ownership service (my own implementation, with Pre-Vote and snapshots), producers with
+a **Raft** ownership service (our own implementation, with Pre-Vote and snapshots), producers with
 **idempotent** retries, and consumer groups. A correctness checker verifies every fault-injection run: kill
 leaders, freeze them, kill consumers, kill the Raft leader, kill the whole cluster.
 
 DS course project #28 · Rajai Tarun Kanaiyalal (2025201034), Shubham Kumar Sunny (2025201025)
+
+**Report:** [REPORT.md](REPORT.md) · **Slides:** [presentation.pptx](presentation.pptx) ([PDF](presentation.pdf))
 
 ## Highlights
 
@@ -17,7 +19,7 @@ DS course project #28 · Rajai Tarun Kanaiyalal (2025201034), Shubham Kumar Sunn
 * **Never two leaders.** Three independent fences: a leader epoch on every request, a broker lease that
   expires *before* the controller may replace a broker, and a broker epoch that forces a frozen "zombie" to
   re-register. [`REPORT.md §4.5`](REPORT.md#45-making-sure-there-are-never-two-leaders)
-* **My own Raft.** Elections, log replication, the §5.4.2 commit rule, **Pre-Vote** (a restarting node cannot
+* **Our own Raft.** Elections, log replication, the §5.4.2 commit rule, **Pre-Vote** (a restarting node cannot
   depose a healthy leader), and **snapshots with `InstallSnapshot`** (the log is compacted; lagging nodes catch
   up from a snapshot). [`raft.cc`](src/raft/raft.cc)
 * **No duplicates from retries, even across failover.** Producers get an id from Raft and number their
@@ -198,6 +200,10 @@ Each of these was found by a demo, the checker or a test, and then fixed:
    records.
 6. **A restarting controller deposed a healthy leader.** It timed out before heartbeats reached it and raised
    the term. Fixed with Raft Pre-Vote; the regression test fails 3/3 without it.
+7. **Retries stored records twice.** Before idempotence, the leader-kill demo ended with 75,008 records in the
+   log for 75,001 acknowledged. Fixed with the idempotent producer.
+8. **The first benchmark run was invalid.** The laptop was swapping, so one configuration measured both 729k
+   and 169k rec/s. Each configuration now runs on a fresh cluster.
 
 ## Repository layout
 
@@ -223,8 +229,20 @@ presentation.pptx     project slides (also as presentation.pdf)
   limitations.
 * [presentation.pptx](presentation.pptx) ([PDF](presentation.pdf)): the project slides.
 
-**Limitations:**
-* No broker-side log retention or compaction.
+## Limitations and known issues
+
+Not built yet:
+
+* No broker-side log retention, compaction or compression.
 * No transactions, so no exactly-once *processing*.
-* A fixed 3-node controller quorum.
+* A fixed 3-node controller quorum. Partition counts can't change, and replicas can't be moved to new brokers.
+* Eager rebalancing only. No TLS or authentication.
 * All measurements so far are from one machine.
+
+Known issues (details in [REPORT.md §10](REPORT.md#10-limitations-and-known-issues)):
+
+* No size check when writing: a record over 16 MiB is accepted but can't be replicated or read, which freezes
+  its partition.
+* No check-quorum in Raft: a controller leader cut off from the other two doesn't step down by itself.
+* A leader that is slow but alive keeps its leadership, and a consumer whose processing hangs keeps its
+  partitions.
