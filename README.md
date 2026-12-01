@@ -16,7 +16,7 @@ DS course project #28 · Rajai Tarun Kanaiyalal (2025201034), Shubham Kumar Sunn
   the batch. [`partition.cc`](src/broker/partition.cc)
 * **Never two leaders.** Three independent fences: a leader epoch on every request, a broker lease that
   expires *before* the controller may replace a broker, and a broker epoch that forces a frozen "zombie" to
-  re-register. [`ARCHITECTURE.md §4`](docs/ARCHITECTURE.md#4-no-two-active-owners-epochs--leases)
+  re-register. [`REPORT.md §4.5`](REPORT.md#45-making-sure-there-are-never-two-leaders)
 * **My own Raft.** Elections, log replication, the §5.4.2 commit rule, **Pre-Vote** (a restarting node cannot
   depose a healthy leader), and **snapshots with `InstallSnapshot`** (the log is compacted; lagging nodes catch
   up from a snapshot). [`raft.cc`](src/raft/raft.cc)
@@ -213,14 +213,15 @@ src/harness/          elog-cluster, elog-demo, elog-check, elog-bench (+ JSON, S
 tests/                GoogleTest: storage, state machine, Raft, in-process cluster
 docker/               Dockerfile + docker-compose (3 controllers + 3 brokers)
 .github/workflows/    CI: Ubuntu build, tests, two fault-injection demos
-docs/                 ARCHITECTURE.md (design), REPORT.md (course report), architecture.html (diagram)
+REPORT.md             project report: design, tests, demos, performance, guarantees, limitations
+presentation.pptx     project slides (also as presentation.pdf)
 ```
 
 ## Documentation
 
-* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): storage, replication, Raft, fencing, idempotence, consumer
-  groups, failure handling, guarantees, limitations.
-* [docs/REPORT.md](docs/REPORT.md): the course report, with design, tests, demos, performance and guarantees.
+* [REPORT.md](REPORT.md): the project report, with design, tests, demos, performance, guarantees and
+  limitations.
+* [presentation.pptx](presentation.pptx) ([PDF](presentation.pdf)): the project slides.
 
 **Limitations:**
 * No broker-side log retention or compaction.
